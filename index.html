@@ -130,6 +130,7 @@ details summary{cursor:pointer;color:var(--gold2);font-family:var(--ff-d);}
         <div class="prow" id="styRow" style="grid-template-columns:auto 1fr"><span class="hint" style="font-size:14px">สไตล์กระดาน</span><select id="sty" aria-label="สไตล์กระดาน"><option value="night">วัดยามค่ำคืน (แดง-ทอง)</option><option value="day">ตลาดน้ำยามเช้า (สดใส)</option><option value="gold">ทองคำหรูหรา (ดำ-ทอง)</option></select></div>
         <div class="hint">ต้องมีผู้เล่นอย่างน้อย 2 คน (คนหรือบอทก็ได้) · เล่นได้ 2–5 คน สลับกันบนเครื่องเดียว</div>
         <details><summary>กติกาย่อ</summary><div class="hint" style="margin-top:6px">
+          • ก่อนเริ่ม ทุกคนทอยเต๋าคนละครั้ง ใครได้แต้มสูงสุดเริ่มก่อน (เสมอทอยใหม่)<br>
           • เริ่มด้วยเงิน ฿5,000 ผ่านจุดเริ่มต้นรับเงินเดือน ฿2,000 แล้วขึ้นรอบละ ฿200 (สูงสุด ฿5,000)<br>
           • ตกช่องที่ดินว่าง ซื้อได้ · ตกที่ของคนอื่น จ่ายค่าเช่า แล้วขอซื้อต่อได้ (เสนอ 1.5/2/3 เท่า เจ้าของปฏิเสธได้ · ช่องที่มีศาลาทองซื้อไม่ได้)<br>
           • ตกที่ดินตัวเอง สร้างเพิ่มช่องนั้นได้ 1 ขั้น (บ้าน 1→2→3 หลัง → ศาลาทอง · ค่าสร้างแพงขึ้นทุกขั้น ×1 ×1.5 ×2 ×3)<br>
@@ -1094,8 +1095,20 @@ async function playTurn(p){
   if(p.out||G.over)return;
   if(!isBot(p))await humanMenu(p,'จบเทิร์น ➜');else await wait(D());
 }
+async function rollStart(){let cand=G.P.slice();log('🎲 ทอยเต๋าหาคนเริ่มก่อน ใครได้แต้มสูงสุดเริ่มก่อน');
+  while(true){const res=[];
+    for(const p of cand){G.cur=p.i;renderChips();
+      if(!isBot(p)){log(`${p.name} ทอยหาคนเริ่ม`);await choose(T([{k:'r',label:'🎲 ทอยหาคนเริ่ม'}],'r',ROLL));}else await wait(D());
+      const [a,b]=await rollDice();res.push([p,a+b]);log(`${p.name} ทอยได้ ${a}+${b} = ${a+b}`);await wait(FAST&&isBot(p)?300:900);}
+    const mx=Math.max(...res.map(r=>r[1])),top=res.filter(r=>r[1]===mx).map(r=>r[0]);
+    const tbl=res.map(([p,v])=>`${esc(p.name)} ได้ ${v}${v===mx?' ⭐':''}`).join('<br>');
+    if(top.length===1){G.cur=top[0].i;renderChips();log(`🎉 ${top[0].name} ได้เริ่มก่อน!`);
+      await modal('🎲 ได้คนเริ่มแล้ว','#8f1d17',`<div class="sub" style="font-size:15px">${tbl}</div><div class="big" style="margin-top:8px">${esc(top[0].name)} เริ่มก่อน!</div>`,Object.assign([{k:'ok',label:'เริ่มเลย'}],{auto:{k:'ok',ms:3500}}));return;}
+    log(`เสมอที่ ${mx}! ${top.map(p=>p.name).join(', ')} ทอยใหม่`);
+    await modal('🎲 เสมอ!','#5b3a1e',`<div class="sub" style="font-size:15px">${tbl}</div><div class="big" style="margin-top:8px">${top.map(p=>esc(p.name)).join(', ')} ทอยใหม่</div>`,Object.assign([{k:'ok',label:'ทอยใหม่'}],{auto:{k:'ok',ms:3000}}));cand=top;}}
 async function gameLoop(){
   try{
+    if(G.needOrder){G.needOrder=false;await rollStart();}
     while(!G.over){const p=G.P[G.cur];saveGame();if(!p.out)await playTurn(p);if(G.over)break;
       do{G.cur=(G.cur+1)%G.P.length;}while(G.P[G.cur].out);renderChips();}
     clearSave();const w=G.P.find(q=>!q.out);sfx.win();coinBurst(w.mesh.position,40);log(`🏆 ${w.name} คือเศรษฐี${MP.name}!`);renderChips();
@@ -1134,7 +1147,7 @@ function newGame(){
     P.push(p);});NP=P.length;P.forEach(p=>p.mesh=makeToken(p.tk,p.col,P.length>4?0.85:1));
   P.forEach(p=>{p.mesh.position.copy(slotPos(0,p.i));p.mesh.rotation.y=-Math.PI/2;tok.add(p.mesh);});
   // keep colors/emoji mapping by original slot
-  G={P,cur:0,owner:Array(N).fill(-1),level:Array(N).fill(0),over:false,gid:Math.random().toString(36).slice(2,8)};
+  G={P,cur:0,owner:Array(N).fill(-1),level:Array(N).fill(0),over:false,gid:Math.random().toString(36).slice(2,8),needOrder:true};
   P.forEach(p=>{p.i=P.indexOf(p);});
   TOKE_MAP();
   $('setup').hidden=true;camS.follow=true;LOG=[];log('เริ่มเกม! ขอให้รวยๆ');renderChips();NET.lobby();
