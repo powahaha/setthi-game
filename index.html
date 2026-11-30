@@ -151,6 +151,7 @@ details summary{cursor:pointer;color:var(--gold2);font-family:var(--ff-d);}
           • ติดด่าน/คุก: จ่าย ฿500 หรือลุ้นเต๋าคู่ (3 ครั้ง)<br>
           • เงินไม่พอจ่าย เลือกเองว่าจะขายบ้าน/ที่ดินตรงไหน (ได้ครึ่งราคา) หรือให้ระบบเลือกให้ ยังไม่พอ = ล้มละลาย<br>
           • เหลือคนสุดท้าย ชนะ!</div></details>
+        <details id="recBox"><summary>🏅 สถิติตลอดกาล (เครื่องนี้)</summary><div id="recBody" style="margin-top:6px"></div></details>
         <button class="btn" id="bResume" hidden></button>
         <button class="btn" id="bStart">เริ่มเกมใหม่</button>
       </div>
@@ -746,7 +747,9 @@ const $=id=>document.getElementById(id);
 const elChips=$('chips'),elMsg=$('msg'),elActs=$('acts'),elModal=$('modal');
 let FAST=false,LOG=[],modalBusy=false;
 function log(t){elMsg.textContent=t;LOG.push(t);if(LOG.length>120)LOG.shift();if(NET.host)NET.dirty();}
-function renderChips(){
+function stOf(p){return p.st||(p.st={peak:p.money||0,jail:0,rp:0,rg:0,dbl:0,bld:0,land:0});}
+function trackSt(){if(!G||NET.client)return;G.P.forEach(p=>{const t=stOf(p);if(p.money>t.peak)t.peak=p.money;const l=landCount(p);if(l>t.land)t.land=l;});}
+function renderChips(){trackSt();
   if(!G){elChips.innerHTML='';return;}
   elChips.className=G.P.length>4?'n5':'';elChips.innerHTML=G.P.map((p,i)=>`<div class="chip ${i===G.cur?'on':''} ${p.out?'out':''}" data-i="${i}">
     <div class="nm"><span class="dot" style="background:${p.col}"></span>${esc(p.name)}${NET.me===i?' (คุณ)':''}</div>
@@ -881,7 +884,7 @@ async function moveSteps(p,n){for(let k=0;k<n;k++){const nx=(p.pos+1)%N;await ho
   flashTile(p.pos);}
 async function moveBack(p,n){for(let k=0;k<n;k++){const nx=(p.pos-1+N)%N;await hop(p,nx);p.pos=nx;}flashTile(p.pos);}
 async function toJail(p){log(`${p.name} โดนส่งไป${MP.jail} ${MP.ic.jail}`);sfx.bad();const a=p.mesh.position.clone(),b=slotPos(JAIL,p.i);
-  await tween(700,e=>{p.mesh.position.lerpVectors(a,b,ease(e));p.mesh.position.y=TOP+Math.sin(e*Math.PI)*2;});p.pos=JAIL;p.jail=1;renderChips();}
+  await tween(700,e=>{p.mesh.position.lerpVectors(a,b,ease(e));p.mesh.position.y=TOP+Math.sin(e*Math.PI)*2;});p.pos=JAIL;p.jail=1;stOf(p).jail++;renderChips();}
 
 const sellOpt=i=>G.level[i]>0?{i,v:topCost(i)/2,what:SP[i].t==='st'?'ขาย'+UPG[i]:'ขาย'+BN()[0]+' 1 หลัง'}:{i,v:SP[i].p/2,what:'ขายที่ดินคืนธนาคาร'};
 function liquidVal(p){return SP.reduce((a,s,i)=>G.owner[i]===p.i?a+SP[i].p/2+builtVal(i)/2:a,0);}
@@ -924,7 +927,7 @@ async function raiseAuto(p,need){
 async function pay(p,amt,to){
   if(p.money<amt)await raise(p,amt);
   const paid=Math.min(amt,p.money);p.money-=paid;floatAt(p.i,-paid);
-  if(to){to.money+=paid;floatAt(to.i,paid);coinFly(p.mesh.position,to.mesh.position);sfx.coin();}else{sfx.bad();}
+  if(to){stOf(p).rp+=paid;stOf(to).rg+=paid;to.money+=paid;floatAt(to.i,paid);coinFly(p.mesh.position,to.mesh.position);sfx.coin();}else{sfx.bad();}
   renderChips();
   if(paid<amt)await bankrupt(p);
 }
@@ -963,7 +966,7 @@ function botWantsBuy(p,i){const s=SP[i],left=p.money-s.p;if(left<0)return false;
   const blocks=s.g&&G.P.some(q=>q!==p&&!q.out&&SP.every((r,j)=>r.g!==s.g||j===i||G.owner[j]===q.i));
   return left>=1500||((completes||blocks)&&left>=300)||(s.t==='st'&&left>=800);}
 function botWantsBuild(p,i){const c=bCost(i);if(p.money<c)return false;return p.kind==='easy'?(p.money-c>=2500&&Math.random()<0.6):p.money-c>=2000;}
-async function doBuild(p,i){const c=bCost(i);const nm=nextName(i);CTX='สร้าง'+nm+' '+SP[i].n;p.money-=c;floatAt(p.i,-c);G.level[i]++;refreshTile(i);sfx.coin();renderChips();
+async function doBuild(p,i){stOf(p).bld++;const c=bCost(i);const nm=nextName(i);CTX='สร้าง'+nm+' '+SP[i].n;p.money-=c;floatAt(p.i,-c);G.level[i]++;refreshTile(i);sfx.coin();renderChips();
   log(`${p.name} สร้าง${nm}ที่${SP[i].n} (${fmt(c)})`);await wait(isBot(p)?D():250);}
 async function sellLand(p,i){const v=sellVal(i);CTX='ขายคืนธนาคาร '+SP[i].n;G.owner[i]=-1;G.level[i]=0;refreshTile(i);money(p,v);log(`${p.name} ขาย${SP[i].n}คืนธนาคาร ได้ ${fmt(v)}`);await wait(isBot(p)?D():200);}
 async function botLap(p){
@@ -1166,7 +1169,7 @@ async function playTurn(p){
       if(!isBot(p)){log(first?`ตาของ ${p.name}`:`${p.name} ได้ทอยอีกครั้ง!`);await humanMenu(p,first?'🎲 ทอยเต๋า':'🎲 ทอยอีกครั้ง');}
       else{log(first?`ตาของ ${p.name} (บอท)`:`${p.name} ได้ทอยอีกครั้ง!`);await wait(D());}
       first=false;
-      const [a,b]=await rollDice();const dbl=a===b;log(`${p.name} ทอยได้ ${a}+${b} = ${a+b}${dbl?' (เต๋าคู่!)':''}`);await wait(FAST&&isBot(p)?100:400);
+      const [a,b]=await rollDice();const dbl=a===b;if(dbl)stOf(p).dbl++;log(`${p.name} ทอยได้ ${a}+${b} = ${a+b}${dbl?' (เต๋าคู่!)':''}`);await wait(FAST&&isBot(p)?100:400);
       if(dbl&&++doubles===3){log(`เต๋าคู่ 3 ครั้งติด! ${p.name} ${MP.gojail}`);await toJail(p);break;}
       await moveSteps(p,a+b);await land(p);
       if(!(dbl&&p.jail===0&&!p.skip&&!p.out&&!G.over))break;
@@ -1193,17 +1196,49 @@ async function gameLoop(){
       do{G.cur=(G.cur+1)%G.P.length;}while(G.P[G.cur].out);renderChips();}
     clearSave();const w=G.P.find(q=>!q.out);sfx.win();coinBurst(w.mesh.position,40);log(`🏆 ${w.name} คือเศรษฐี${MP.name}!`);renderChips();
     const rank=[...G.P].sort((a,b)=>(a.out-b.out)||worth(b)-worth(a));
-    const k=await modal('🏆 ผู้ชนะ','#8f1d17',`<div class="card-ico">${TOKE[w.tk]}</div><div class="big">${esc(w.name)}</div><div class="sub">คือเศรษฐี${MP.name} ทรัพย์สิน ${fmt(worth(w))}</div>`,[{k:'n',label:'เล่นใหม่'}]);
+    const aw=gameAwards(w);
+    const k=await modal('🏆 ผู้ชนะ','#8f1d17',`<div class="card-ico">${TOKE[w.tk]}</div><div class="big">${esc(w.name)}</div><div class="sub">คือเศรษฐี${MP.name} ทรัพย์สิน ${fmt(worth(w))}</div>`,[{k:'n',label:aw?'ดูรางวัลประจำเกม 🏅':'เล่นใหม่'}]);
+    if(aw)await modal('🏅 รางวัลประจำเกม','#6b4a12',aw,[{k:'n',label:'เล่นใหม่'}]);
     openSetup();
   }catch(e){if(!e||!e.abort)console.error(e);}
 }
 
+// ---------------- AWARDS & ALL-TIME RECORDS (humans only, stored on this device) ----------------
+const AWD=[
+  {k:'peak',ic:'💰',t:'เงินสดสูงสุดที่เคยถือ',f:v=>fmt(v)},
+  {k:'jail',ic:'🚔',t:'ติดคุกบ่อยสุด',f:v=>v+' ครั้ง'},
+  {k:'rp',ic:'💸',t:'จ่ายค่าเช่าให้เพื่อนเยอะสุด',f:v=>fmt(v)},
+  {k:'rg',ic:'🏦',t:'เก็บค่าเช่าได้เยอะสุด',f:v=>fmt(v)},
+  {k:'land',ic:'🏘️',t:'เจ้าที่ดินตัวพ่อ (ถือที่ดินมากสุด)',f:v=>v+' แห่ง'},
+  {k:'bld',ic:'🏗️',t:'สายก่อสร้าง (สร้างบ่อยสุด)',f:v=>v+' ครั้ง'},
+  {k:'dbl',ic:'🎲',t:'ดวงเต๋าคู่ (ทอยคู่บ่อยสุด)',f:v=>v+' ครั้ง'}];
+const REC='setthi-records';
+const isHumanP=p=>p.kind==='human'||p.kind==='net';
+function readRec(){try{const r=JSON.parse(localStorage.getItem(REC)||'null');if(r&&r.v===1&&r.best&&r.pl)return r;}catch(e){}return {v:1,best:{},pl:{}};}
+function gameAwards(w){
+  const H=G.P.filter(isHumanP);if(!H.length)return '';
+  const rec=readRec(),day=new Date().toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'});let rows='';
+  AWD.forEach(a=>{let top=null,v=0;H.forEach(p=>{const x=stOf(p)[a.k]||0;if(x>v){v=x;top=p;}});if(!top)return;
+    const b=rec.best[a.k];const brk=!b||v>b.v;if(brk)rec.best[a.k]={v,n:top.name,d:day,m:mapKey};
+    rows+=`<tr><td style="font-size:20px">${a.ic}</td><td style="text-align:left">${a.t}<br><b>${esc(top.name)}</b> · ${a.f(v)}${brk?' <span style="color:#ffd166;font-weight:700">🎉 สถิติใหม่!</span>':''}</td></tr>`;});
+  H.forEach(p=>{const k=p.name;const o=rec.pl[k]||(rec.pl[k]={g:0,w:0,peak:0});o.g++;if(p===w)o.w++;o.peak=Math.max(o.peak,stOf(p).peak);});
+  try{localStorage.setItem(REC,JSON.stringify(rec));}catch(e){}
+  if(!rows)return '';
+  return `<table style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.45">${rows}</table><div class="sub" style="margin-top:6px">นับเฉพาะคน (บอทไม่นับ) · สถิติตลอดกาลเก็บในเครื่องนี้</div>`;}
+function recordsHTML(){const r=readRec();const keys=Object.keys(r.best);
+  if(!keys.length)return '<div class="hint">ยังไม่มีสถิติ · เล่นให้จบเกมก่อน (นับเฉพาะคน)</div>';
+  let h='<table style="width:100%;border-collapse:collapse;font-size:13.5px;line-height:1.45">';
+  AWD.forEach(a=>{const b=r.best[a.k];if(!b)return;h+=`<tr><td style="font-size:18px;width:28px">${a.ic}</td><td>${a.t}<br><b>${esc(b.n)}</b> · ${a.f(b.v)} <span style="color:var(--mut)">(${esc(b.d||'')})</span></td></tr>`;});
+  const pl=Object.entries(r.pl).sort((x,y)=>y[1].w-x[1].w||y[1].g-x[1].g).slice(0,10);
+  if(pl.length){h+='</table><div style="margin-top:8px;color:var(--gold2)">ทำเนียบผู้เล่น</div><table style="width:100%;font-size:13px"><tr style="color:var(--mut)"><td>ชื่อ</td><td>เล่น</td><td>ชนะ</td><td>เงินสูงสุด</td></tr>';
+    pl.forEach(([n,o])=>{h+=`<tr><td>${esc(n)}</td><td>${o.g}</td><td>${o.w}</td><td>${fmt(o.peak)}</td></tr>`;});}
+  return h+'</table>';}
 // ---------------- SETUP ----------------
 let setupCfg=[{n:'ผู้เล่น 1',k:'human'},{n:'บอทสมชาย',k:'med'},{n:'บอทมาลี',k:'easy'},{n:'บอทบุญมี',k:'none'},{n:'บอทสมศรี',k:'none'}];
 try{const s=JSON.parse(localStorage.getItem('setthi-setup')||'null');if(Array.isArray(s)&&s.length>=4){setupCfg=s.slice(0,5);if(setupCfg.length===4)setupCfg.push({n:'บอทสมศรี',k:'none'});}}catch(e){}
 function openSetup(){
   $('setup').hidden=false;elActs.innerHTML='';
-  const sv=readSave();$('bResume').hidden=!sv;
+  const sv=readSave();$('bResume').hidden=!sv;$('recBody').innerHTML=recordsHTML();
   if(sv){const c=sv.P[sv.cur];const ago=Math.max(1,Math.round((Date.now()-sv.t)/60000));
     $('bResume').textContent=`▶ เล่นต่อเกมที่ค้างไว้ (${(MAPS[sv.map]||MAPS.th).name} · ตาของ ${c.name} · ${ago<60?ago+' นาที':Math.round(ago/60)+' ชม.'}ก่อน)`;
     $('bResume').onclick=()=>{unlockAudio();loadGame(sv);};}
@@ -1242,7 +1277,7 @@ function newGame(){
 }
 const SAVE='setthi-save-v1';
 function saveGame(){if(!G||G.over)return;try{localStorage.setItem(SAVE,JSON.stringify({t:Date.now(),map:mapKey,cur:G.cur,owner:G.owner,level:G.level,log:LOG.slice(-60),
-  P:G.P.map(p=>({name:p.name,kind:p.kind,col:p.col,tk:p.tk,money:p.money,pos:p.pos,jail:p.jail,out:p.out,laps:p.laps||0,skip:p.skip||0,led:p.led||[],cid:p.cid||null}))}));}catch(e){}}
+  P:G.P.map(p=>({name:p.name,kind:p.kind,col:p.col,tk:p.tk,money:p.money,pos:p.pos,jail:p.jail,out:p.out,laps:p.laps||0,skip:p.skip||0,led:p.led||[],cid:p.cid||null,st:p.st||null}))}));}catch(e){}}
 function clearSave(){try{localStorage.removeItem(SAVE);}catch(e){}}
 function readSave(){try{const d=JSON.parse(localStorage.getItem(SAVE)||'null');return d&&Array.isArray(d.P)&&d.P.length>=2?d:null;}catch(e){return null;}}
 function loadGame(d){
