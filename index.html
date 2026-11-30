@@ -1188,7 +1188,8 @@ const NET=(()=>{
   const Q=new URLSearchParams(location.search);
   const SRC=Q.get('pjsrc')?[Q.get('pjsrc')]:['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
   const POPT=Q.get('pjhost')?{host:Q.get('pjhost').split(':')[0],port:+(Q.get('pjhost').split(':')[1]||9000),path:'/',secure:false}:{};
-  const PFX='setthi-th-';
+  const PFX='setthi-th-',ONLINE_URL='https://powahaha.github.io/setthi-game/';
+  const errTxt=t=>t==='browser-incompatible'?'เบราว์เซอร์นี้ต่อออนไลน์ไม่ได้ ลองเปิดใน Chrome หรือ Safari ตรงๆ ที่ '+ONLINE_URL:t==='network'||t==='server-error'?'ต่อเซิร์ฟเวอร์จับคู่ห้องไม่ได้ ลองเช็กเน็ตแล้วกดใหม่':(t||'error');
   const N_={host:false,client:false,me:-1,cpick:null,code:'',peer:null};
   let conns=[];            // host: open DataConnections
   let rowNet={};           // host, pre-game: setup row -> {cid,peer,name}
@@ -1221,6 +1222,8 @@ const NET=(()=>{
     if(N_.host){
       b.innerHTML=`<div style="font-weight:700">🌐 ห้องออนไลน์ · รหัสห้อง</div><div class="code"></div><div class="hint">ให้เพื่อนเปิดลิงก์เกมนี้ กด "เข้าห้อง" แล้วกรอกรหัสนี้ · ตั้งช่องผู้เล่นเป็น <b>🌐 เพื่อนออนไลน์</b> ไว้ให้เพื่อน</div><div id="netSeats" class="hint"></div><div class="row"><button class="btn sec" id="netClose">ปิดห้อง</button></div>`;
       b.querySelector('.code').textContent=N_.code;$('netClose').onclick=leave;seatsHost();return;}
+    let framed=false;try{framed=window.top!==window;}catch(e){framed=true;}
+    if(!window.RTCPeerConnection||framed&&!/github\.io$/.test(location.hostname)){b.innerHTML=`<div style="font-weight:700">🌐 เล่นออนไลน์กับเพื่อน (คนละเครื่อง)</div><div class="hint" style="margin-top:4px">หน้านี้เปิดโหมดออนไลน์ไม่ได้ (เบราว์เซอร์ในกรอบนี้ไม่อนุญาตให้ต่อตรงหากัน) · เปิดเกมที่ลิงก์นี้แทน แล้วสร้างห้องได้เลย</div><div class="row"><a class="btn" style="flex:1;text-align:center;text-decoration:none" href="${ONLINE_URL}" target="_blank" rel="noopener">เปิด powahaha.github.io/setthi-game</a></div>`;return;}
     b.innerHTML=`<div style="font-weight:700">🌐 เล่นออนไลน์กับเพื่อน (คนละเครื่อง)</div><div class="row"><input id="netName" maxlength="14" placeholder="ชื่อคุณ"><button class="btn" id="netMake">สร้างห้อง</button></div><div class="row"><input id="netCode" maxlength="4" placeholder="รหัสห้อง" style="text-transform:uppercase;letter-spacing:3px"><button class="btn" id="netJoin">เข้าห้อง</button></div><div class="hint" id="netSt"></div>`;
     $('netName').value=myName;$('netMake').onclick=host;$('netJoin').onclick=()=>join($('netCode').value);}
   function status(t){const e=$('netSt');if(e)e.textContent=t;}
@@ -1235,7 +1238,7 @@ const NET=(()=>{
     const tryOpen=n=>{const c=code4();const pr=new Peer(PFX+c.toLowerCase(),POPT);
       pr.on('open',()=>{N_.peer=pr;N_.code=c;N_.host=true;if($('pn0')&&$('pk0').value==='human')$('pn0').value=myName;paint();
         document.querySelectorAll('[id^=pk]').forEach(s=>s.addEventListener('change',()=>{seatsHost();lobby();}));});
-      pr.on('error',e=>{if(e.type==='unavailable-id'&&n<4){pr.destroy();tryOpen(n+1);}else if(!N_.host)status('เปิดห้องไม่ได้: '+(e.type||'error'));});
+      pr.on('error',e=>{if(e.type==='unavailable-id'&&n<4){pr.destroy();tryOpen(n+1);}else if(!N_.host)status('เปิดห้องไม่ได้: '+errTxt(e.type));});
       pr.on('connection',conn=>{conn.on('open',()=>{conns.push(conn);});conn.on('data',d=>onHost(conn,d));
         conn.on('close',()=>{conns=conns.filter(c=>c!==conn);drop(conn.peer);});conn.on('error',()=>{});});
       pr.on('disconnected',()=>{try{pr.reconnect();}catch(e){}});};
@@ -1289,7 +1292,7 @@ const NET=(()=>{
     myName=($('netName').value.trim()||'เพื่อน').slice(0,14);try{localStorage.setItem('setthi-netname',myName);}catch(e){}
     status('กำลังเข้าห้อง '+c+'...');try{await loadLib();}catch(e){status('โหลดระบบออนไลน์ไม่ได้ (เน็ตหรือเว็บบล็อก)');return;}
     N_.code=c;const pr=new Peer(POPT);N_.peer=pr;
-    pr.on('open',()=>connect());pr.on('error',e=>{if(e.type==='peer-unavailable'){status('ไม่เจอห้อง '+c+' (รหัสผิด หรือเจ้าห้องปิดไปแล้ว)');if(!N_.client)return;}else status('เชื่อมต่อมีปัญหา: '+(e.type||'error'));});
+    pr.on('open',()=>connect());pr.on('error',e=>{if(e.type==='peer-unavailable'){status('ไม่เจอห้อง '+c+' (รหัสผิด หรือเจ้าห้องปิดไปแล้ว)');if(!N_.client)return;}else status('เชื่อมต่อมีปัญหา: '+errTxt(e.type));});
     pr.on('disconnected',()=>{try{pr.reconnect();}catch(e){}});}
   function connect(){const cn=N_.peer.connect(PFX+N_.code.toLowerCase(),{reliable:true});
     cn.on('open',()=>{hostConn=cn;N_.client=true;clearTimeout(retry);send(cn,{t:'hello',cid:myCid,name:myName});if(!G)paint();else log('🌐 ต่อห้องได้แล้ว');});
