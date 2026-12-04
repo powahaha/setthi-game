@@ -118,7 +118,8 @@ details summary{cursor:pointer;color:var(--gold2);font-family:var(--ff-d);}
     <div id="chips"></div>
     <div id="tools">
       <button class="tb" id="bCam" title="กล้องติดตามผู้เล่น" aria-label="รีเซ็ตกล้อง">🎥</button>
-      <button class="tb" id="bSnd" title="เสียง" aria-label="เปิดปิดเสียง">🔊</button>
+      <button class="tb" id="bSnd" title="เสียงทั้งหมด" aria-label="เปิดปิดเสียง">🔊</button>
+      <button class="tb" id="bMus" title="เพลงพื้นหลัง" aria-label="เปิดปิดเพลง">🎵</button>
       <button class="tb" id="bFast" title="บอทเล่นเร็ว" aria-label="ความเร็วบอท">🐢</button>
       <button class="tb" id="bLock" title="ล็อคกล้องไม่ให้หมุน" aria-label="ล็อคกล้อง">🔓</button>
       <button class="tb" id="bPause" title="หยุดเกมชั่วคราว" aria-label="หยุดเกมชั่วคราว">⏸️</button>
@@ -735,12 +736,55 @@ function loop(now){
 }
 
 // ---------------- SOUND ----------------
-let AC=null,muted=false;
-function unlockAudio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();}
-function tone(f,d,type='sine',vol=.12,t0=0,f2){if(!AC||muted)return;const t=AC.currentTime+t0;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d);}
-const sfx={dice(){for(let k=0;k<7;k++)tone(300+Math.random()*500,0.04,'square',.05,k*0.08);},step(){tone(520,0.06,'triangle',.08);},
-  coin(){tone(1320,0.08,'square',.06);tone(1760,0.18,'square',.06,0.07);},bad(){tone(300,0.35,'sawtooth',.06,0,120);},
-  win(){[523,659,784,1047].forEach((f,k)=>tone(f,0.25,'triangle',.1,k*0.15));},card(){tone(880,0.1,'sine',.08);tone(660,0.15,'sine',.08,0.1);}};
+// ---------------- AUDIO: everything is synthesised with Web Audio (no sound files to download) ----------------
+let AC=null,muted=false,musOn=true,BUS=null,NZ=null;
+try{const a=JSON.parse(localStorage.getItem('setthi-snd')||'null');if(a){muted=!!a.m;musOn=a.mu!==false;}}catch(e){}
+const saveSnd=()=>{try{localStorage.setItem('setthi-snd',JSON.stringify({m:muted,mu:musOn}));}catch(e){}};
+function unlockAudio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();
+    const cmp=AC.createDynamicsCompressor();cmp.threshold.value=-18;cmp.ratio.value=4;cmp.connect(AC.destination);
+    const sx=AC.createGain(),mu=AC.createGain();sx.gain.value=muted?0:1;mu.gain.value=(!muted&&musOn)?0.35:0;sx.connect(cmp);mu.connect(cmp);BUS={sx,mu};
+    const len=AC.sampleRate;NZ=AC.createBuffer(1,len,AC.sampleRate);const d=NZ.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+  }catch(e){AC=null;}}
+  if(AC&&AC.state==='suspended')AC.resume();if(AC)MUS.start();}
+function sndApply(){if(!AC)return;const t=AC.currentTime;BUS.sx.gain.setTargetAtTime(muted?0:1,t,0.05);BUS.mu.gain.setTargetAtTime(!muted&&musOn?0.35:0,t,0.3);}
+document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden)AC.suspend();else AC.resume();});
+// basic voices
+function tone(f,d,type='sine',vol=.12,t0=0,f2,bus){if(!AC)return;const t=AC.currentTime+t0;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.006);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g).connect(bus||BUS.sx);o.start(t);o.stop(t+d+0.02);}
+function noise(d,vol=.1,t0=0,ftype='bandpass',f=2000,q=1,f2,bus){if(!AC)return;const t=AC.currentTime+t0;const n=AC.createBufferSource();n.buffer=NZ;const fl=AC.createBiquadFilter();fl.type=ftype;fl.frequency.setValueAtTime(f,t);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,t+d);fl.Q.value=q;
+  const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0001,t+d);n.connect(fl).connect(g).connect(bus||BUS.sx);n.start(t,Math.random()*0.5);n.stop(t+d+0.02);}
+function bell(f,d,vol=.08,t0=0,bus){tone(f,d,'sine',vol,t0,0,bus);tone(f*2.76,d*0.5,'sine',vol*0.35,t0,0,bus);tone(f*5.4,d*0.25,'sine',vol*0.15,t0,0,bus);}
+function wood(f,vol=.12,t0=0,bus){tone(f,0.09,'sine',vol,t0,f*0.6,bus);noise(0.03,vol*0.6,t0,'bandpass',f*3,3,0,bus);}
+const sfx={
+  dice(){for(let k=0;k<9;k++){const t=k*0.07+Math.random()*0.03;noise(0.035,0.16,t,'bandpass',1800+Math.random()*2500,4);wood(500+Math.random()*400,0.05,t);}
+    wood(260,0.14,0.68);noise(0.05,0.12,0.68,'bandpass',1400,3);},
+  step(){const f=STEPF=STEPF===620?740:620;wood(f,0.11);},
+  coin(){bell(1568,0.35,0.06);bell(2093,0.45,0.05,0.07);},
+  rent(){bell(1318,0.3,0.05);bell(1046,0.3,0.05,0.09);bell(784,0.5,0.05,0.18);noise(0.25,0.05,0,'highpass',5000,0.5);},
+  buy(){noise(0.04,0.2,0,'bandpass',3000,2);wood(180,0.15,0.0);[1047,1319,1568,2093].forEach((f,k)=>bell(f,0.6,0.045,0.08+k*0.05));},
+  build(){[0,0.16,0.32].forEach(t=>{wood(140,0.18,t);noise(0.06,0.12,t,'bandpass',900,2);});bell(1760,0.4,0.04,0.48);},
+  bad(){tone(392,0.28,'sawtooth',.05,0,370);tone(330,0.3,'sawtooth',.05,0.26,311);tone(262,0.6,'sawtooth',.05,0.52,196);},
+  jail(){[0,0.35,0.7].forEach(t=>{tone(880,0.17,'square',.035,t);tone(660,0.17,'square',.035,t+0.17);});noise(0.4,0.12,1.05,'bandpass',600,6);tone(110,0.4,'square',.05,1.05);},
+  gavel(){wood(220,0.2);noise(0.05,0.15,0,'bandpass',1200,2);wood(220,0.2,0.22);noise(0.05,0.15,0.22,'bandpass',1200,2);},
+  card(){noise(0.22,0.09,0,'bandpass',800,1.5,4000);bell(1175,0.4,0.05,0.18);},
+  bust(){tone(196,1.2,'sawtooth',.06,0,49);noise(0.9,0.12,0.1,'lowpass',1200,0.7,100);},
+  win(){const n=[523,659,784,1047,784,1047,1319];n.forEach((f,k)=>{tone(f,0.32,'triangle',.09,k*0.13);bell(f*2,0.4,0.03,k*0.13);});[523,659,784].forEach(f=>tone(f,1.4,'triangle',.06,0.95));}};
+let STEPF=620;
+// background music: a gentle Thai-flavoured loop (pentatonic mallet + gong + ching), generated on the fly
+const MUS=(()=>{let on=false,next=0,step=0,phr=[],tm=null;const BPM=96,SP16=60/BPM/4;
+  const SC=[392,440,523,587,659,784,880,1047,1175];// G A C D E G A C D
+  const PH=[[4,-1,5,4,2,-1,3,2,1,-1,2,3,4,-1,-1,-1],[6,5,4,-1,5,4,2,-1,3,-1,2,1,2,-1,-1,-1],[2,3,4,5,6,-1,5,-1,4,5,4,2,4,-1,-1,-1],[7,-1,6,5,4,-1,5,6,5,4,2,-1,3,-1,2,-1],
+    [4,4,5,-1,7,6,5,4,5,-1,4,2,1,-1,-1,-1],[1,2,4,-1,2,4,5,-1,4,5,7,-1,6,5,4,-1]];
+  const BASS=[196,0,0,0,262,0,0,0,220,0,0,0,196,0,0,0];
+  function plan(){phr=[];const o=[0,1,0,2,3,1,4,5];for(let k=0;k<4;k++)phr.push(PH[o[(Math.random()*o.length)|0]]);}
+  function hit(t,i){const pos=i%16,ph=phr[(i>>4)%phr.length];const n=ph[pos];const b=BUS.mu;
+    if(n>=0){const f=SC[n],dt=t-AC.currentTime;tone(f,0.32,'triangle',0.11,dt,0,b);tone(f*2,0.12,'sine',0.04,dt,0,b);noise(0.02,0.03,dt,'bandpass',f*4,4,0,b);
+      if(Math.random()<0.25&&pos%2===1)tone(SC[Math.max(0,n-2)],0.2,'triangle',0.05,dt+SP16*0.5,0,b);}
+    const bf=BASS[pos];if(bf){const dt=t-AC.currentTime;tone(bf/2,1.1,'sine',0.13,dt,0,b);tone(bf,0.9,'sine',0.04,dt,0,b);tone(bf*1.5,0.6,'sine',0.015,dt,0,b);}
+    const dt=t-AC.currentTime;if(pos%8===4)noise(0.25,0.05,dt,'bandpass',6500,6,0,b); else if(pos%8===0)noise(0.06,0.05,dt,'bandpass',5000,3,0,b);
+    if(pos===0||pos===10){tone(90,0.25,'sine',0.12,dt,55,b);}}
+  function tick(){if(!on||!AC)return;while(next<AC.currentTime+0.25){if(step%64===0)plan();hit(next,step);next+=SP16;step++;}tm=setTimeout(tick,60);}
+  return {start(){if(on||!AC)return;on=true;plan();next=AC.currentTime+0.2;tick();}};})();
 
 // ---------------- UI ----------------
 const $=id=>document.getElementById(id);
@@ -883,7 +927,7 @@ async function moveSteps(p,n){for(let k=0;k<n;k++){const nx=(p.pos+1)%N;await ho
     if(u){await wait(isBot(p)&&FAST?150:600);log(`${p.name} จ่ายภาษีที่ดิน ${landCount(p)} ช่อง (฿25×${landCount(p)}×${landCount(p)}) = ${fmt(u)}`);CTX=`ภาษีที่ดิน ${landCount(p)} แห่ง`;await pay(p,u,null);if(p.out)return;}}}
   flashTile(p.pos);}
 async function moveBack(p,n){for(let k=0;k<n;k++){const nx=(p.pos-1+N)%N;await hop(p,nx);p.pos=nx;}flashTile(p.pos);}
-async function toJail(p){log(`${p.name} โดนส่งไป${MP.jail} ${MP.ic.jail}`);sfx.bad();const a=p.mesh.position.clone(),b=slotPos(JAIL,p.i);
+async function toJail(p){log(`${p.name} โดนส่งไป${MP.jail} ${MP.ic.jail}`);sfx.jail();const a=p.mesh.position.clone(),b=slotPos(JAIL,p.i);
   await tween(700,e=>{p.mesh.position.lerpVectors(a,b,ease(e));p.mesh.position.y=TOP+Math.sin(e*Math.PI)*2;});p.pos=JAIL;p.jail=1;stOf(p).jail++;renderChips();}
 
 const sellOpt=i=>G.level[i]>0?{i,v:topCost(i)/2,what:SP[i].t==='st'?'ขาย'+UPG[i]:'ขาย'+BN()[0]+' 1 หลัง'}:{i,v:SP[i].p/2,what:'ขายที่ดินคืนธนาคาร'};
@@ -927,12 +971,12 @@ async function raiseAuto(p,need){
 async function pay(p,amt,to){
   if(p.money<amt)await raise(p,amt);
   const paid=Math.min(amt,p.money);p.money-=paid;floatAt(p.i,-paid);
-  if(to){stOf(p).rp+=paid;stOf(to).rg+=paid;to.money+=paid;floatAt(to.i,paid);coinFly(p.mesh.position,to.mesh.position);sfx.coin();}else{sfx.bad();}
+  if(to){stOf(p).rp+=paid;stOf(to).rg+=paid;to.money+=paid;floatAt(to.i,paid);coinFly(p.mesh.position,to.mesh.position);sfx.rent();}else{sfx.bad();}
   renderChips();
   if(paid<amt)await bankrupt(p);
 }
 async function bankrupt(p){
-  p.out=true;p.money=0;log(`💥 ${p.name} ล้มละลาย!`);sfx.bad();
+  p.out=true;p.money=0;log(`💥 ${p.name} ล้มละลาย!`);sfx.bust();
   SP.forEach((s,i)=>{if(G.owner[i]===p.i){G.owner[i]=-1;G.level[i]=0;refreshTile(i);}});
   const m=p.mesh;await tween(600,e=>{m.scale.setScalar(Math.max(0.01,1-e));m.rotation.y+=0.3;});tok.remove(m);renderChips();
   await modal('ล้มละลาย','#5a0f0b',`<div class="card-ico">💸</div><div class="big">${esc(p.name)} หมดตัวแล้ว</div><div class="sub">ที่ดินทั้งหมดคืนธนาคาร</div>`,Object.assign([{k:'ok',label:'ตกลง'}],G.P.every(isBotOrOut)?{auto:{k:'ok',ms:1800}}:{def:'ok',ms:IDLE}));
@@ -966,7 +1010,7 @@ function botWantsBuy(p,i){const s=SP[i],left=p.money-s.p;if(left<0)return false;
   const blocks=s.g&&G.P.some(q=>q!==p&&!q.out&&SP.every((r,j)=>r.g!==s.g||j===i||G.owner[j]===q.i));
   return left>=1500||((completes||blocks)&&left>=300)||(s.t==='st'&&left>=800);}
 function botWantsBuild(p,i){const c=bCost(i);if(p.money<c)return false;return p.kind==='easy'?(p.money-c>=2500&&Math.random()<0.6):p.money-c>=2000;}
-async function doBuild(p,i){stOf(p).bld++;const c=bCost(i);const nm=nextName(i);CTX='สร้าง'+nm+' '+SP[i].n;p.money-=c;floatAt(p.i,-c);G.level[i]++;refreshTile(i);sfx.coin();renderChips();
+async function doBuild(p,i){stOf(p).bld++;const c=bCost(i);const nm=nextName(i);CTX='สร้าง'+nm+' '+SP[i].n;p.money-=c;floatAt(p.i,-c);G.level[i]++;refreshTile(i);sfx.build();renderChips();
   log(`${p.name} สร้าง${nm}ที่${SP[i].n} (${fmt(c)})`);await wait(isBot(p)?D():250);}
 async function sellLand(p,i){const v=sellVal(i);CTX='ขายคืนธนาคาร '+SP[i].n;G.owner[i]=-1;G.level[i]=0;refreshTile(i);money(p,v);log(`${p.name} ขาย${SP[i].n}คืนธนาคาร ได้ ${fmt(v)}`);await wait(isBot(p)?D():200);}
 async function botLap(p){
@@ -1056,7 +1100,7 @@ function focusTile(i){FOC=i;{const [x,z]=tileXZ(i);fpin.userData.y0=TOP+(G&&G.le
   cam.setViewOffset(innerWidth,innerHeight,0,innerHeight*(cam.aspect<0.75?0.26:0.2),innerWidth,innerHeight);flashTile(i);}
 function unfocus(){FOC=-1;fpin.visible=false;if(hlT<=0)hl.material.opacity=0;cam.clearViewOffset();camS.gx=0;camS.gz=0;camS.gr=fitR();camS.gth=null;camS.phi=0.85;camS.follow=true;}
 const peek=i=>`<div style="border-top:1px dashed #d8c7a5;margin-top:10px;padding-top:6px">${propBody(i)}</div>`;
-async function auction(seller,i){
+async function auction(seller,i){sfx.gavel();
   focusTile(i);
   let price=sellVal(i),leader=null;const ps=G.P.filter(q=>!q.out&&q!==seller);const out=new Set();const allBots=G.P.filter(q=>!q.out).every(isBot);
   log(`🔨 ${seller.name} เปิดประมูลขาย${SP[i].n} เริ่มที่ ${fmt(price)}`);
@@ -1146,7 +1190,7 @@ async function land(p){
     CTX='ค่าพัก'+MP.free;await pay(p,fee,null);if(!p.out){p.skip=1;renderChips();}}
   else if(s.t==='jail')log(`${p.name} แวะผ่าน${MP.jail}`);
 }
-async function buy(p,i){const s=SP[i];CTX='ซื้อ '+s.n;p.money-=s.p;floatAt(p.i,-s.p);G.owner[i]=p.i;refreshTile(i);sfx.coin();coinBurst(p.mesh.position,8);renderChips();
+async function buy(p,i){const s=SP[i];CTX='ซื้อ '+s.n;p.money-=s.p;floatAt(p.i,-s.p);G.owner[i]=p.i;refreshTile(i);sfx.buy();coinBurst(p.mesh.position,8);renderChips();
   log(`${p.name} ซื้อ${s.n} ${fmt(s.p)} 🎉`);await wait(isBot(p)?D():200);}
 async function jailTurn(p){
   let k;
@@ -1297,7 +1341,10 @@ $('bLock').onclick=()=>{CAMLOCK=!CAMLOCK;updLock();try{localStorage.setItem('set
 function setPause(v){if(v&&(!G||G.over||NET.client))return;PAUSED=v;$('pause').hidden=!v;$('bPause').textContent=v?'▶️':'⏸️';}
 $('bPause').onclick=()=>setPause(!PAUSED);$('bUnpause').onclick=()=>setPause(false);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&!G.over)setPause(true);});
-$('bSnd').onclick=()=>{muted=!muted;$('bSnd').textContent=muted?'🔇':'🔊';};
+$('bSnd').textContent=muted?'🔇':'🔊';$('bMus').style.opacity=musOn?1:0.45;
+$('bSnd').onclick=()=>{unlockAudio();muted=!muted;$('bSnd').textContent=muted?'🔇':'🔊';saveSnd();sndApply();};
+$('bMus').onclick=()=>{unlockAudio();musOn=!musOn;$('bMus').style.opacity=musOn?1:0.45;saveSnd();sndApply();};
+addEventListener('pointerdown',()=>unlockAudio(),{once:true});
 $('bFast').onclick=()=>{FAST=!FAST;$('bFast').textContent=FAST?'⏩':'🐢';$('bFast').title=FAST?'บอทเล่นเร็ว (เปิด)':'บอทเล่นเร็ว (ปิด)';};
 $('bLog').onclick=()=>{if(modalBusy)return;LOCALM=1;modal('ประวัติ','#5b3a1e',`<div id="log">${LOG.slice(-60).reverse().map(esc).join('<br>')||'ยังไม่มี'}</div>`,[{k:'x',label:'ปิด',cls:'sec'}]);LOCALM=0;};
 $('bMenu').onclick=async()=>{if(NET.client){NET.leaveAsk();return;}if(modalBusy)return;LOCALM=1;const pk=modal('เมนู','#5b3a1e','<div class="sub" style="padding:6px">เริ่มเกมใหม่? เกมที่เล่นอยู่จะหายไป</div>',[{k:'x',label:'เล่นต่อ',cls:'sec'},{k:'new',label:'เริ่มใหม่',cls:'red'}]);LOCALM=0;const k=await pk;
