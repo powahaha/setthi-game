@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>เรือนเจ้าคุณเวชศาสตร์ 3D</title>
+<meta name="claude:search" content="เกมสืบสวนหนีออกจากห้องแบบเดินมุมมองบุคคลที่หนึ่งในห้องปรุงยาไทยยามค่ำคืน เดินสำรวจห้องสามมิติ หยิบของขึ้นมาถือจริง เทน้ำ ส่องดูวัตถุ และไขปริศนา แนวเกม first-person escape room และ mystery">
+<link href="https://fonts.googleapis.com/css2?family=Srisakdi:wght@700&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: hushed, tense; short sensory lines in Thai
+IDEA: you stand in the dead physician's lamplit room; the screen is your eyes, nothing else
+PICTURE: the full-bleed 3D room, a faint crosshair, the held object at the corner
+COLOUR and TYPE: night teak #120b07, lamp amber #e6a54a; Srisakdi title, Sarabun text
+LAYOUT: full screen canvas; text line bottom centre; touch controls only on touch screens
+*/
+:root{color-scheme:dark;--amb:#e6a54a;--ink:#efe2cc}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.5 Sarabun,system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100vw;height:100vh}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,240,210,.55);transition:all .15s;pointer-events:none}
+#cross.on{width:22px;height:22px;margin:-11px 0 0 -11px;background:transparent;border:2px solid rgba(255,214,140,.9)}
+#hint{position:fixed;left:50%;top:calc(50% + 22px);transform:translateX(-50%);font-size:14px;color:#ffe2b0;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap}
+#say{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);max-width:min(760px,92vw);background:rgba(16,10,6,.82);border:1px solid #5a3d22;border-radius:8px;padding:10px 16px;font-size:17px;opacity:0;transition:opacity .4s;pointer-events:none;text-align:center}
+#say.on{opacity:1}#say b{color:var(--amb)}
+#title{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;background:radial-gradient(circle at 50% 40%,rgba(60,35,15,.6),rgba(0,0,0,.92));z-index:5;padding:20px}
+#title .c{max-width:620px;text-align:center}
+#title h1{font:700 clamp(36px,7vw,60px)/1.05 Srisakdi,serif;color:var(--amb);margin:0 0 12px}
+#title p{margin:8px 0;color:#d8c6a8}
+#go{margin-top:18px;min-height:48px;padding:10px 28px;font:600 18px Sarabun;color:#1a0f06;background:var(--amb);border:0;border-radius:6px;cursor:pointer}
+#go:disabled{opacity:.5;cursor:wait}
+#bar{height:4px;background:#3a2818;border-radius:2px;margin:14px auto 0;max-width:320px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--amb)}
+.keys{font-size:14px;color:#a8957a}
+#touch{display:none}
+body.touch #touch{display:block}
+#stick{position:fixed;left:22px;bottom:90px;width:130px;height:130px;border-radius:50%;border:2px solid rgba(255,220,170,.35);background:rgba(0,0,0,.2)}
+#knob{position:absolute;left:41px;top:41px;width:48px;height:48px;border-radius:50%;background:rgba(255,220,170,.45)}
+.tb{position:fixed;right:20px;min-width:84px;min-height:64px;border-radius:12px;border:2px solid rgba(255,220,170,.5);background:rgba(20,12,6,.6);color:#ffe2b0;font:600 17px Sarabun}
+#bUse{bottom:150px}#bDrop{bottom:70px}
+#menu{position:fixed;top:10px;right:10px;display:flex;gap:6px;z-index:3}
+#menu button.new{background:#7a5530;color:#fff}
+#menu button{min-height:40px;padding:6px 12px;border-radius:6px;border:1px solid #5a3d22;background:rgba(20,12,6,.7);color:#f2dcb0;font:14px Sarabun}
+
+.panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);max-height:84vh;overflow:auto;background:#1d140c;border:1px solid #7a5530;border-radius:10px;padding:18px 22px;z-index:6;display:none;box-shadow:0 10px 40px #000}
+.panel h3{margin:0 0 8px;color:var(--amb);font-size:20px}.panel p{margin:8px 0}.panel b{color:#ffcf86}
+.panel button{min-height:44px;min-width:44px;padding:6px 14px;margin:4px;border-radius:6px;border:1px solid #7a5530;background:#2c1d10;color:#f2dcb0;font:600 16px Sarabun;cursor:pointer}
+.panel .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0}.big{font:700 28px Sarabun;min-width:44px;text-align:center;color:#ffe2b0}
+#sMsg{min-height:24px;color:#ff9c7a}
+#end{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.88);z-index:7;text-align:center;padding:20px}
+#end h2{font:700 clamp(30px,6vw,48px) Srisakdi,serif;color:var(--amb);margin:0 0 12px}#end p{max-width:620px;margin:0 auto 16px}
+@media (prefers-reduced-motion:reduce){#say,#cross{transition:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="title"><div class="c">
+ <h1>เรือนเจ้าคุณเวชศาสตร์</h1>
+ <p>คืนฝนตั้งเค้าริมเจ้าพระยา เจ้าคุณสิ้นใจกลางห้องปรุงยา นายตำรวจตำบลวาดชอล์กรอบร่าง ให้บ่าวยกศพไปไว้ห้องรับแขก แล้ว<b>ลงดาลขังคุณไว้ในฐานะผู้ต้องสงสัย</b> ก่อนออกไปตามตำรวจน้ำ คุณต้องหาหลักฐานและทางออกก่อนเขากลับมา</p>
+ <p>เจ้าคุณเป็นหมอยาที่ชอบถ่ายรูป และชอบเล่นปริศนาคำใบ้กับลูกศิษย์เป็นนิสัย คุณคือหมอหนุ่มลูกศิษย์ของท่าน ติดอยู่ในเรือนกับร่างของอาจารย์ เรือนมีสามห้อง: ห้องปรุงยา หอสมุด และห้องรับแขก</p>
+ <p class="keys">คอม: คลิกในจอเพื่อเริ่ม · W A S D เดิน (กด Shift วิ่ง) · เมาส์หันมอง · E หรือคลิก หยิบ/ใช้ · Q วางของ · J บันทึก · Esc ปล่อยเมาส์<br>มือถือ: จอยซ้ายเดิน · ลากจอขวาหันมอง · ปุ่ม ใช้ / วาง</p>
+ <div id="bar"><i></i></div>
+ <button id="go" disabled>กำลังโหลดห้อง...</button>
+</div></div>
+<div id="cross"></div><div id="hint"></div><div id="say"></div>
+<div class="panel" id="paper"><div id="pTxt"></div><button id="pClose">ปิด (E)</button></div>
+<div class="panel" id="safe"><h3>หีบเหล็กฝังผนัง</h3><p id="sKey"></p>
+ <div class="row">หน้าปัดเข็มทิศ: <button id="sDl">◀</button><span class="big" id="sDir">N</span><button id="sDr">▶</button></div>
+ <div class="row">เลขสองหลัก: <button id="s1m">−</button><span class="big" id="sD1">0</span><button id="s1p">+</button> <button id="s2m">−</button><span class="big" id="sD2">0</span><button id="s2p">+</button></div>
+ <p id="sMsg"></p><button id="sTry">หมุนกลอนเปิด</button><button id="sClose">ปิด</button></div>
+<div id="end"><div><h2 id="endT"></h2><p id="endP"></p><button id="go2" style="min-height:48px;padding:10px 28px;font:600 18px Sarabun;background:#e6a54a;border:0;border-radius:6px;cursor:pointer">เล่นใหม่</button></div></div>
+<div id="menu"><button id="bNotes">บันทึก</button><button id="bSound">เสียง: เปิด</button></div>
+<div id="touch"><div id="stick"><div id="knob"></div></div><button class="tb" id="bUse">ใช้</button><button class="tb" id="bDrop">วาง</button></div>
+
+<script>
+window.__boot={t0:Date.now(),mod:false};
+setInterval(()=>{const b=document.getElementById('go');if(!b||!b.disabled)return;const w=document.querySelector('#bar i');const pct=w?parseFloat(w.style.width)||0:0;const s=(Date.now()-__boot.t0)/1000;
+ if(pct>0&&pct<100)b.textContent='กำลังโหลดห้อง... '+Math.round(pct)+'%';
+ if((s>25&&pct===0)||s>90){b.disabled=false;b.textContent=__boot.mod?'โหลดช้าผิดปกติ กดเพื่อลองใหม่':'โหลดตัวเกมไม่ขึ้น (เน็ตช้า?) กดเพื่อลองใหม่';b.onclick=()=>location.reload()}},1000);
+</script>
+<script type="module">
+window.__boot.mod=true;
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const $=s=>document.querySelector(s);
+const TOUCH=matchMedia('(pointer:coarse)').matches;if(TOUCH)document.body.classList.add('touch');
+
+/* ---------- renderer ---------- */
+const R=new THREE.WebGLRenderer({antialias:!TOUCH});
+R.setPixelRatio(Math.min(devicePixelRatio,TOUCH?1.25:1.5));R.setSize(innerWidth,innerHeight);
+R.outputColorSpace=THREE.SRGBColorSpace;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.6;
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.autoClear=false;
+document.body.prepend(R.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x05070b);scene.fog=new THREE.Fog(0x0a0705,6,16);
+const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.03,60);
+const hand=new THREE.Scene();hand.add(new THREE.AmbientLight(0xffe0c0,1.1));const hl=new THREE.DirectionalLight(0xffc890,1.6);hl.position.set(1,2,1);hand.add(hl);
+addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
+
+/* ---------- lights ---------- */
+const B=(x,y,z)=>new THREE.Vector3(x,z,-y); // blender -> three
+scene.add(new THREE.HemisphereLight(0x8a9cc4,0x4a2e18,1.15));
+const moon=new THREE.DirectionalLight(0x88a2d8,1.0);moon.position.copy(B(-4,-2,9));moon.target.position.copy(B(0,-6,0));
+moon.castShadow=true;moon.shadow.mapSize.set(TOUCH?1024:2048,TOUCH?1024:2048);Object.assign(moon.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:.5,far:30});moon.shadow.bias=-0.0008;
+scene.add(moon,moon.target);
+const lamp=new THREE.PointLight(0xffa04a,5,0,1.6);lamp.position.copy(B(2.51,-1.48,0.95));lamp.castShadow=true;lamp.shadow.mapSize.set(TOUCH?512:1024,TOUCH?512:1024);lamp.shadow.bias=-0.004;scene.add(lamp);
+const ember=new THREE.PointLight(0xff5418,1.6,4,1.8);ember.position.copy(B(2.29,-0.83,0.62));scene.add(ember);
+const fill=new THREE.PointLight(0xffb070,1.4,9,1.3);fill.position.copy(B(1.6,-1.2,2.2));scene.add(fill);
+const f2=new THREE.PointLight(0xd8b898,1.9,10,1.2);f2.position.copy(B(0.5,-7,2.6));scene.add(f2);
+const f3=new THREE.PointLight(0xffb878,1.6,9,1.3);f3.position.copy(B(0,-13,2.6));scene.add(f3);
+const f4=new THREE.PointLight(0x7f96c8,1.2,6,1.4);f4.position.copy(B(5.2,-2.15,0.6));scene.add(f4);
+const cLight=new THREE.PointLight(0xffb060,0,4,1.6);scene.add(cLight);
+
+/* ---------- load ---------- */
+const SW={'Cabinet | black lacquer':1,'Cabinet | black lacquer, satin side panels':2,'Cabinet | weathered gold leaf':3,'Ceiling | flat aged teak with soft finish':4,'Old teak | floor board 1':5,'Old teak | floor board 2':6,'Old teak | floor board 3':7,'Old teak | floor board 4':8,'Old teak | frames and joinery':9,'Old teak | vertical panels':10,'Reed mat | warm natural fibre':11,'Safe | matte black iron with light oxidation':12,'Teak furniture | hand polished':13};
+const TL=new THREE.TextureLoader(),TX={};
+const tex=i=>TX[i]||(TX[i]=(()=>{const t=TL.load(`sw_${String(i).padStart(2,'0')}.jpg`);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t})());
+function boxUV(m){
+ const g=m.geometry=m.geometry.clone();const p=g.attributes.position,n=g.attributes.normal;if(!n)return;
+ const uv=new Float32Array(p.count*2),v=new THREE.Vector3(),w=new THREE.Vector3(),nm=new THREE.Matrix3().getNormalMatrix(m.matrixWorld);
+ for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);w.fromBufferAttribute(n,i).applyMatrix3(nm);
+  const ax=Math.abs(w.x),ay=Math.abs(w.y),az=Math.abs(w.z);let a,b;
+  if(ay>=ax&&ay>=az){a=v.x;b=v.z}else if(ax>=az){a=v.z;b=v.y}else{a=v.x;b=v.y}
+  uv[i*2]=a*.9;uv[i*2+1]=b*.9}
+ g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+}
+const world=new THREE.Group();scene.add(world);
+const colliders=[],pickables=[],named={},COLLX=[];
+let ready=false;
+(async()=>{
+ const res=await fetch('room3.json');const total=+res.headers.get('content-length')||5800000;const rd=res.body.getReader();let got=0,chunks=[];
+ for(;;){const{done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;$('#bar i').style.width=Math.min(100,got/total*100)+'%'}
+ const txt=await new Blob(chunks).text();
+ // build a GLB in memory: no data: URL fetch (some viewers block it)
+ const J=JSON.parse(txt);const uri=J.buffers[0].uri;const b64=uri.slice(uri.indexOf(',')+1);delete J.buffers[0].uri;
+ const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+ const js=new TextEncoder().encode(JSON.stringify(J));const jl=(js.length+3)&~3,bl=(bin.length+3)&~3;
+ const glb=new ArrayBuffer(12+8+jl+8+bl),dv=new DataView(glb),u8=new Uint8Array(glb);
+ dv.setUint32(0,0x46546C67,true);dv.setUint32(4,2,true);dv.setUint32(8,glb.byteLength,true);
+ dv.setUint32(12,jl,true);dv.setUint32(16,0x4E4F534A,true);u8.fill(0x20,20,20+jl);u8.set(js,20);
+ dv.setUint32(20+jl,bl,true);dv.setUint32(24+jl,0x004E4942,true);u8.set(bin,28+jl);
+ new GLTFLoader().parse(glb,'',g=>{
+  world.add(g.scene);g.scene.updateMatrixWorld(true);
+  g.scene.traverse(o=>{if(o.userData&&o.userData.name)o.name=o.userData.name;else if(o.isMesh&&o.parent&&o.parent.userData&&o.parent.userData.name)o.name=o.parent.userData.name;});
+  g.scene.traverse(o=>{
+   if(!o.name&&o.parent)o.name=o.parent.name;
+   if(!named[o.name])named[o.name]=o;if(/^Ruby clue|^Clue shape/.test(o.name))o.visible=false;
+   if(!o.isMesh)return;
+   const mats=Array.isArray(o.material)?o.material:[o.material];
+   mats.forEach(mt=>{mt.side=THREE.DoubleSide;const k=SW[mt.name];if(k){if(!mt.map){mt.map=tex(k);mt.color.set(0xffffff);mt.needsUpdate=true}}
+    if(/flame|embers/i.test(mt.name)){mt.emissive=new THREE.Color(mt.name.includes('flame')?0xffb050:0xff4010);mt.emissiveIntensity=2.5}
+    if(/glass/i.test(mt.name)){mt.transparent=true;mt.opacity=.35;mt.depthWrite=false}
+    if(mt.name==='G3 night'){mt.emissive=new THREE.Color(0x0b1220)}});
+   if(mats.some(mt=>SW[mt.name]))boxUV(o);
+   o.castShadow=!/Floor|Subfloor|Ceiling|mat|Mat /.test(o.name);o.receiveShadow=true;
+  });
+  setupItems();buildColliders();ready=true;$('#go').disabled=false;$('#go').textContent='เข้าห้อง';
+ },e=>{$('#go').textContent='โหลดห้องไม่สำเร็จ: '+String(e&&e.message||e).slice(0,80);console.error(e)});
+})();
+
+/* ---------- collision (rays, so doorways work) ---------- */
+const NOCOL=/^(Floor|Subfloor|Handwoven|Mat |Reed|Ceiling|G3 floor|G3 subfloor|G3 water|G3 backdrop|G3 loose plank|G3 ruby|Hidden stair|Lower river|Concealed|Ruby clue|Clue|Light|Charcoal bed \||Open wooden louver|Transom)/;
+const COLL=[];
+function buildColliders(){
+ const bb=new THREE.Box3();
+ world.traverse(o=>{if(!o.isMesh||NOCOL.test(o.name)||itemOf(o))return;bb.setFromObject(o);
+  if(bb.max.y<0.12||bb.min.y>1.4)return;COLL.push(o)});
+}
+const rc=new THREE.Raycaster(),RAD=.28,_o=new THREE.Vector3(),_d=new THREE.Vector3();
+function blocked(px,pz,dx,dz,dist){
+ _d.set(dx,0,dz).normalize();const qx=-_d.z,qz=_d.x;
+ for(const h of [.3,.95])for(const off of [-.17,0,.17]){_o.set(px+qx*off,h,pz+qz*off);rc.set(_o,_d);rc.far=dist;
+  if(rc.intersectObjects(COLL,false).some(x=>x.object.visible))return true}
+ return false;
+}
+function move(dx,dz){
+ if(dx&&!blocked(pos.x,pos.z,Math.sign(dx),0,RAD+Math.abs(dx)))pos.x+=dx;
+ if(dz&&!blocked(pos.x,pos.z,0,Math.sign(dz),RAD+Math.abs(dz)))pos.z+=dz;
+ for(let i=0;i<8;i++){const a=i*Math.PI/4;_d.set(Math.cos(a),0,Math.sin(a));_o.set(pos.x,.6,pos.z);rc.set(_o,_d);rc.far=RAD;
+  const h=rc.intersectObjects(COLL,false).find(x=>x.object.visible);if(h){pos.x-=_d.x*(RAD-h.distance);pos.z-=_d.z*(RAD-h.distance)}}
+ const stair=F.wallOpen&&pos.z>1.47&&pos.z<2.83;
+ pos.x=Math.max(-2.85,Math.min(stair?5.6:2.85,pos.x));pos.z=Math.max(-3.85,Math.min(15.85,pos.z));
+ if(pos.x>2.9){pos.z=Math.max(1.6,Math.min(2.7,pos.z))}
+}
+
+/* ---------- things you can pick up ---------- */
+const ITEMS={};
+function group(id,re,label,opt={}){
+ const objs=[];world.traverse(o=>{if(o.isMesh&&re.test(o.name)&&!itemOf(o))objs.push(o)});if(!objs.length){console.warn('no item',id);return null}
+ const g=new THREE.Group();g.name='ITEM:'+id;const bb=new THREE.Box3();objs.forEach(o=>bb.expandByObject(o));const c=bb.getCenter(new THREE.Vector3());c.y=bb.min.y;g.position.copy(c);world.add(g);
+ objs.forEach(o=>g.attach(o));
+ ITEMS[id]=Object.assign({id,grp:g,label,size:bb.getSize(new THREE.Vector3())},opt);return g;
+}
+function wpos(n){const o=named[n];if(!o)return new THREE.Vector3();const b=new THREE.Box3().setFromObject(o);return b.getCenter(new THREE.Vector3())}
+const PAPER={
+ ledger:'<h3>บัญชีปรุงยา</h3><p>…วันพุธ เติมผงยาหอมใหม่ลงโถ <b>๒ ๔ ๘</b> ผู้ช่วยบดมาให้เมื่อวาน<br>…ส่งยาเขียวให้วัดสามโถ<br>…ค่ากระจกห้องมืดจากห้างฝรั่ง ค้างจ่าย</p>',
+ manual:'<h3>ตำรายาเจ้าคุณเวชศาสตร์</h3><p>ยาผงทุกขนานในเรือนนี้ <b>เข้ามะขามเปียกเป็นกระสาย</b> ทุกโถ</p><p>หากสงสัยว่ายามีของแปลกปลอม ให้ต้มดอกอัญชันกับน้ำจนได้น้ำสีน้ำเงิน แล้วหยดลงบนผงยา ยาแท้มีรสเปรี้ยวจะ<b>กลายเป็นสีม่วงชมพู</b> ถ้าผงยาใดให้สีผิดไปจากนี้ อย่าได้กินเป็นอันขาด</p><p>หน้าสุดท้าย ลายมือหวัด: <i>"ข้าทิ้งปริศนาไว้ให้ศิษย์ที่ช่างสังเกตเท่านั้น ของสำคัญข้าเขียนด้วยหมึกดำแล้วทาแดงทับ ตาคนธรรมดาไม่มีวันเห็น"</i></p><p>ถัดลงมา: <i>"หีบเหล็กหลังรูป — แสงนำ ยาตาม"</i></p><p>ใต้นั้นมีบันทึกเล็กๆ: <i>"ความลับเขียนด้วยน้ำมะนาว อ่านได้ด้วยไออุ่นแห่งเปลวไฟ"</i></p>',
+ papers:'<h3>ใบเสร็จห้างฝรั่ง</h3><p>น้ำยาล้างรูป ๒ ขวด · กระดาษอัดรูป ๑ ห่อ<br><b>กระจกทับทิม สำหรับครอบตะเกียงในห้องมืด ๑ แผ่น</b><br>หมายเหตุลายมือเจ้าคุณ: "แสงแดงไม่ทำให้ฟิล์มเสีย และกลืนสีแดงทุกสีจนหายไปหมด"</p>',
+ will:'<h3>ร่างพินัยกรรม ร.ศ. ๑๒๙</h3><p>ข้าพเจ้าขอยกเรือนริมน้ำหลังนี้ให้แก่หลานชาย… (ยังไม่ได้ลงนาม มีรอยขีดฆ่าหลายแห่ง)</p>',
+ letterBlank:'<h3>กระดาษสาพับไว้</h3><p>ว่างเปล่า ไม่มีตัวหนังสือสักตัว… แต่ดมแล้วมีกลิ่นเปรี้ยวจางๆ</p>',
+ letter:'<h3>จดหมายลับ (ตัวอักษรสีน้ำตาลค่อยๆ ปรากฏ)</h3><p>ถ้าข้าเป็นอะไรไป ให้รู้ไว้ว่า <b>คุณหลวงประดิษฐ์</b> ลักเปลี่ยนผงยาใน<b>โถแปด</b> ใส่ของเบื่อ หวังให้ข้าตายแล้วฮุบตำรายาไปขายฝรั่ง ข้าพิสูจน์ด้วยน้ำอัญชันแล้ว ผงในโถนั้นไม่เปลี่ยนเป็นสีชมพูเหมือนโถอื่น</p><p>ถ้าประตูเรือนถูกลงดาล อย่ารอให้ใครมาเปิด จงพาความจริงลงไปท่าน้ำ ทางนั้นอยู่ในห้องปรุงยา ตรงที่<b>ลมแม่น้ำรั่วเข้ามาในเรือน</b> ข้าปิดมันไม่เคยสนิทเลยสักครั้ง ถ้าหาทางออกไม่เจอ <b>ลองใช้ควันช่วยหา</b></p><p>— เจ้าคุณเวชศาสตร์</p>'
+};
+function setupItems(){
+ {const bs=world.getObjectByName('G3 body sheet')||named['G3 body sheet'];if(bs){bs.position.y+=.012;bs.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.polygonOffset=true;o.material.polygonOffsetFactor=-2;o.material.polygonOffsetUnits=-4}})}}
+ group('lamp',/^(Lamp chimney|Lamp oil reservoir|Oil lamp)/,'ตะเกียงน้ำมันก๊าด');
+ group('pitcher',/^Pitcher (body|handle|spout)/,'เหยือกทองเหลือง');
+ group('pot',/^G3 pot$/,'หม้อดิน');
+ group('poker',/^G3 poker$/,'เหล็กเขี่ยถ่าน');
+ group('cup',/^Infusion (cup|surface)$/,'ถ้วยกระเบื้อง');
+ group('bowl',/^Mixing bowl/,'จานกระเบื้อง');
+ group('anchan',/^G3 anchan (jar|flowers)$/,'โหลดอกอัญชันตากแห้ง');
+ group('lime',/^G3 lime 0$/,'มะนาว');
+ group('ruby',/^G3 ruby glass$/,'กระจกสีทับทิม');
+ group('doorkey',/^G3 door key$/,'ลูกกุญแจทองเหลือง');
+ group('key',/^Kanok key blank$/,'กุญแจลายกนก');
+ group('letter',/^G3 letter$/,'กระดาษสาพับ');
+ group('incense',/^G3 incense( tie)?$/,'ธูปหอมมัดหนึ่ง');
+ group('will',/^Draft will/,'ร่างพินัยกรรม',{read:'will'});
+ group('cloth',/^Cloth clue/,'เศษผ้าแพรสีน้ำเงิน');
+ group('candle',/^G3 candle$/,'เชิงเทียนทองเหลือง');
+ { const fl=new THREE.Mesh(new THREE.SphereGeometry(.012,10,8),new THREE.MeshBasicMaterial({color:0xffd080}));fl.scale.y=2.2;fl.position.y=.165;fl.visible=false;ITEMS.candle.grp.add(fl);ITEMS.candle.flame=fl; }
+ // states / visuals
+ const surf=named['Infusion surface'];if(surf){surf.visible=false;surf.material=surf.material.clone()}
+ const pg=ITEMS.pot.grp;
+ {[...pg.children].forEach(o=>{if(o.isMesh)pg.remove(o)});
+  const prof=[[0,.0],[.045,.004],[.088,.022],[.116,.052],[.129,.09],[.128,.125],[.114,.158],[.088,.184],[.068,.198],[.064,.208],[.07,.22],[.082,.232],[.086,.238],[.08,.24],[.066,.226],[.058,.205]].map(([r,y])=>new THREE.Vector2(r,y));
+  const geo=new THREE.LatheGeometry(prof,40);const pa=geo.attributes.position,col=[];const cA=new THREE.Color(0x9c5430),cB=new THREE.Color(0x231510),cR=new THREE.Color(0xb7683d),tmp=new THREE.Color();
+  for(let i=0;i<pa.count;i++){const y=pa.getY(i),x=pa.getX(i),z=pa.getZ(i),a=Math.atan2(z,x);const soot=Math.max(0,Math.min(1,(.11-y)/.09+Math.sin(a*5)*.12));tmp.copy(cA).lerp(cR,.25+.25*Math.sin(y*90+a*3));tmp.lerp(cB,soot*.85);if(y>.215)tmp.lerp(cR,.4);col.push(tmp.r,tmp.g,tmp.b)}
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.computeVertexNormals();
+  const body=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,side:THREE.DoubleSide}));body.name='G3 pot';body.castShadow=true;pg.add(body);
+  const band=new THREE.Mesh(new THREE.TorusGeometry(.068,.007,8,36),new THREE.MeshStandardMaterial({color:0xe8e0cc,roughness:.95}));band.rotation.x=Math.PI/2;band.position.y=.203;band.name='G3 pot';pg.add(band);
+  const cv=document.createElement('canvas');cv.width=256;cv.height=64;const c=cv.getContext('2d');c.fillStyle='#ece4d0';c.fillRect(0,0,256,64);c.strokeStyle='#8a1c12';c.lineWidth=2;c.strokeRect(6,6,244,52);c.font='600 26px Sarabun, sans-serif';c.fillStyle='#8a1c12';c.textAlign='center';c.textBaseline='middle';c.fillText('นะ โม พุท ธา ยะ',128,33);
+  const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;const yan=new THREE.Mesh(new THREE.PlaneGeometry(.08,.05),new THREE.MeshStandardMaterial({map:tx,roughness:.95,side:THREE.DoubleSide}));yan.position.set(0,.17,.106);yan.rotation.x=-.5;yan.name='G3 pot';pg.add(yan)}
+ {const kg=ITEMS.key.grp;[...kg.children].forEach(o=>{if(o.isMesh)kg.remove(o)});const k=makeKey();k.rotation.x=-Math.PI/2;k.position.y=.0045;kg.add(k);kg.rotation.set(0,kg.rotation.y,0);ITEMS.key.size=new THREE.Vector3(.11,.01,.05)}
+ const wat=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.006,24),new THREE.MeshStandardMaterial({color:0x5a6f78,roughness:.15}));wat.position.y=.214;wat.visible=false;pg.add(wat);ITEMS.pot.water=wat;
+ const dk=ITEMS.doorkey.grp,dr=named['G3 drawer 13'];dk.position.y+=.275;if(dr)dr.attach(dk);
+ {const ig=ITEMS.incense&&ITEMS.incense.grp;if(ig){[...ig.children].forEach(o=>{if(o.isMesh)ig.remove(o)});const sm=new THREE.MeshStandardMaterial({color:0x8a2a1a,roughness:.9}),hm=new THREE.MeshStandardMaterial({color:0xd8b060,roughness:.8}),tm=new THREE.MeshStandardMaterial({color:0xc8202a,roughness:.7});
+  for(let i=0;i<14;i++){const a=i*2.4,r=.004+.008*Math.sqrt(i/14);const y=.012+Math.sin(a)*r,z=Math.cos(a)*r;const st=new THREE.Mesh(new THREE.CylinderGeometry(.0018,.0018,.17,5),sm);st.rotation.z=Math.PI/2;st.position.set(.02,y,z);const hd=new THREE.Mesh(new THREE.CylinderGeometry(.0014,.0014,.06,5),hm);hd.rotation.z=Math.PI/2;hd.position.set(-.095,y,z);ig.add(st,hd)}
+  const tie=new THREE.Mesh(new THREE.TorusGeometry(.014,.004,6,16),tm);tie.rotation.y=Math.PI/2;tie.position.set(-.06,.012,0);ig.add(tie);ig.traverse(o=>{if(o.isMesh){o.name='G3 incense';o.castShadow=true}});ITEMS.incense.size=new THREE.Vector3(.24,.03,.03)}}
+ {const sb=named['Iron safe | locked'];if(sb){const bb=new THREE.Box3().setFromObject(sb);sb.traverse(o=>{if(o.isMesh)o.visible=false});
+  const x0=bb.min.x,x1=bb.max.x,y0=bb.min.y,y1=bb.max.y,z0=bb.min.z,z1=bb.max.z,t=.05,fr=.07;
+  const outM=new THREE.MeshStandardMaterial({color:0x2b2622,metalness:.6,roughness:.55}),inM=new THREE.MeshStandardMaterial({color:0x6a5a48,metalness:.2,roughness:.8});
+  const box=(a,b,c,d,e,f,m)=>{const g=new THREE.Mesh(new THREE.BoxGeometry(b-a,d-c,f-e),m);g.position.set((a+b)/2,(c+d)/2,(e+f)/2);g.name='Iron safe | shell';g.castShadow=g.receiveShadow=true;world.add(g);COLLX.push(g);return g};
+  box(x0,x0+t,y0,y1,z0,z1,inM);box(x0,x1,y0,y0+t,z0,z1,inM);box(x0,x1,y1-t,y1,z0,z1,inM);box(x0,x1,y0,y1,z0,z0+t,inM);box(x0,x1,y0,y1,z1-t,z1,inM);
+  box(x1-.02,x1,y0,y0+fr,z0,z1,outM);box(x1-.02,x1,y1-fr,y1,z0,z1,outM);box(x1-.02,x1,y0,y1,z0,z0+fr,outM);box(x1-.02,x1,y0,y1,z1-fr,z1,outM);
+  ['letter','incense'].forEach((k,i)=>{const g=ITEMS[k]&&ITEMS[k].grp;if(!g)return;g.position.y=y0+t+.002;g.position.x=Math.min(Math.max(g.position.x,x0+t+.12),x1-.12)})}}
+ ['G3 ruby slot glass'].forEach(n=>{if(named[n])named[n].visible=false});
+ // mat pivot at its west edge
+ const mg=new THREE.Group();mg.position.copy(B(-0.99,0.13,0));world.add(mg);world.traverse(o=>{if(o.isMesh&&/^(Handwoven mat|Mat \||Reed fringe)/.test(o.name)&&o.parent!==mg)toMat.push(o)});toMat.forEach(o=>mg.attach(o));MAT=mg;
+
+ // death scene: chalk outline, spilled medicine, fallen cup (on the mat, folds with it)
+ const OL=[[-.88,.5],[-.84,.62],[-.73,.66],[-.63,.6],[-.56,.72],[-.3,.8],[-.02,.78],[.02,.72],[-.25,.7],[-.15,.66],[.2,.64],[.55,.7],[.75,.68],[.78,.6],[.55,.56],[.22,.52],[.55,.46],[.78,.42],[.76,.34],[.55,.34],[.18,.38],[-.15,.36],[-.05,.26],[.1,.2],[.12,.13],[.04,.12],[-.25,.3],[-.56,.3],[-.63,.4],[-.73,.34],[-.84,.38]];
+ const curve=new THREE.CatmullRomCurve3(OL.map(([x,y])=>B(x,y,.024)),true);
+ const chalk=new THREE.Mesh(new THREE.TubeGeometry(curve,220,.011,4,true),new THREE.MeshStandardMaterial({color:0xe8e6dc,roughness:1}));chalk.scale.y=.4;chalk.position.y=.015;chalk.name='G3 chalk';world.add(chalk);
+ const sh=new THREE.Shape();for(let i=0;i<=40;i++){const a=i/40*Math.PI*2,r=.2*(1+.25*Math.sin(a*3)+.15*Math.sin(a*7+1));sh[i?'lineTo':'moveTo'](Math.cos(a)*r*1.4,Math.sin(a)*r)}
+ const st=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshStandardMaterial({color:0x2a1407,roughness:.25,transparent:true,opacity:.75,depthWrite:false}));st.rotation.x=-Math.PI/2;st.position.copy(B(.3,-.02,.026));st.name='G3 stain';world.add(st);
+ {const W=512,H=300,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+  const P=(bx,by)=>[(bx-0)/.55*W,(1-(by+.2)/.32)*H];c.fillStyle=c.strokeStyle='rgba(10,4,2,.95)';c.lineCap='round';c.lineJoin='round';
+  const [cx,cy]=P(.42,-.12);c.save();c.fillStyle='rgba(215,185,150,.3)';c.beginPath();c.ellipse(cx,cy,64,40,.4,0,7);c.fill();c.restore();c.beginPath();c.ellipse(cx,cy,52,30,.4,0,7);c.fill();c.beginPath();c.ellipse(cx-34,cy-18,26,16,.2,0,7);c.fill();
+  const pts=[[.40,-.10],[.36,-.07],[.33,-.05],[.27,-.03],[.22,-.02],[.17,0],[.13,.012]].map(q=>P(...q));
+  const path=()=>{c.beginPath();c.moveTo(...pts[0]);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];c.quadraticCurveTo(a[0]+(i%2?6:-6),(a[1]+b[1])/2+(i%2?-5:5),b[0],b[1])}};c.save();c.strokeStyle='rgba(215,185,150,.45)';path();c.lineWidth=52;c.stroke();c.restore();path();c.lineWidth=36;c.stroke();
+  c.beginPath();const [ex,ey]=P(.13,.011);const [fx]=P(.02,.011),[gx]=P(.19,.011);c.moveTo(fx,ey);c.lineTo(gx,ey);c.lineWidth=14;c.stroke();c.beginPath();c.ellipse(ex,ey,30,14,0,0,7);c.fill();
+  const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;const wt=new THREE.Mesh(new THREE.PlaneGeometry(.55,.32),new THREE.MeshStandardMaterial({map:tx,transparent:true,roughness:.15,metalness:.1,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}));
+  wt.rotation.x=-Math.PI/2;wt.position.copy(B(.275,-.04,.027));wt.name='G3 wet trail';wt.visible=false;world.add(wt);window.__wt=wt}
+ const cupG=new THREE.CylinderGeometry(.045,.035,.075,20,1,true);const cup=new THREE.Mesh(cupG,new THREE.MeshStandardMaterial({color:0xe9e2d2,roughness:.35,side:THREE.DoubleSide}));cup.rotation.set(0,.6,Math.PI/2);cup.position.copy(B(.42,-.12,.065));cup.name='G3 fallen cup';cup.castShadow=true;world.add(cup);
+ [chalk,st,cup].forEach(o=>MAT.attach(o));
+
+ // decoy photographs (master was a keen photographer)
+ PHOTOS.forEach((ph,i)=>{const o0=B(ph.p[0],ph.p[1],ph.p[2]);const d=new THREE.Vector3(ph.d[0],0,-ph.d[1]);const tn=new THREE.Vector3(-d.z,0,d.x);rc.far=4;
+  const hitAt=o=>{rc.set(o,d);return rc.intersectObject(world,true).find(x=>x.object.visible&&!/^G3 (photo|portrait|redink)/.test(x.object.name))};
+  let h=null;for(const off of [0,.15,-.15,.3,-.3,.45,-.45,.6,-.6,.8,-.8,1,-1,1.3,-1.3]){const o=o0.clone().addScaledVector(tn,off);const c=hitAt(o);if(!c)continue;let ok=true;
+   for(const [sx,sy] of [[1,1],[1,-1],[-1,1],[-1,-1],[1,0],[-1,0]]){const q=hitAt(o.clone().addScaledVector(tn,sx*(ph.w/2+.06)).add(new THREE.Vector3(0,sy*(ph.h/2+.06),0)));if(!q||Math.abs(q.distance-c.distance)>.025){ok=false;break}}
+   if(ok){h=c;break}}
+  if(!h){console.warn('photo no flat wall',ph.k);return}
+  const cv=document.createElement('canvas');cv.width=256;cv.height=ph.w>ph.h?192:320;drawPhoto(cv,ph.k);const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;
+  const g=new THREE.Group();g.name='G3 photo '+i;
+  const fr=new THREE.Mesh(new THREE.BoxGeometry(ph.w+.08,ph.h+.08,.03),new THREE.MeshStandardMaterial({color:0x6b4a1c,roughness:.5,metalness:.3}));fr.name=g.name;
+  const pl=new THREE.Mesh(new THREE.PlaneGeometry(ph.w,ph.h),new THREE.MeshStandardMaterial({map:tx,roughness:.8}));pl.position.z=.017;pl.name=g.name;g.add(fr,pl);
+  g.position.copy(h.point).addScaledVector(d,-.03);g.lookAt(g.position.clone().sub(d));g.rotation.z+=(i%3-1)*.02;world.add(g);ph.g=g});
+
+ // hidden ink under red paint: only shows under the red (safelight) lamp
+ const mk=(w,h,draw)=>{const cv=document.createElement('canvas');cv.width=Math.round(512*w/Math.max(w,h));cv.height=Math.round(512*h/Math.max(w,h));const c=cv.getContext('2d');c.fillStyle=c.strokeStyle='rgba(18,8,4,.92)';c.lineWidth=6;c.textAlign='center';c.textBaseline='middle';draw(c,cv.width,cv.height);
+  const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.visible=false;m.name='G3 redink';m.raycast=()=>{};return m};
+ const _rx=0;
+ const onWall=(m,p,d,name)=>{const o=B(p[0],p[1],p[2]),dv=new THREE.Vector3(d[0],0,-d[1]);rc.set(o,dv);rc.far=3;const h=rc.intersectObject(world,true).find(x=>x.object.visible&&x.object.name!=='G3 redink');if(!h){console.warn('no wall',name);return null}
+  m.position.copy(h.point).addScaledVector(dv,-.006);m.lookAt(m.position.clone().sub(dv));world.add(m);if(h.object)h.object.attach(m);return m};
+ const font=(c,px)=>c.font=`600 ${px}px Sarabun, sans-serif`;
+ let m;
+ const keyDraw=(c,W,H)=>{c.lineWidth=13;c.lineCap='round';c.beginPath();c.arc(W*.5,H*.27,H*.16,0,7);c.stroke();c.beginPath();c.moveTo(W*.5,H*.43);c.lineTo(W*.5,H*.92);c.moveTo(W*.5,H*.72);c.lineTo(W*.72,H*.72);c.moveTo(W*.5,H*.86);c.lineTo(W*.68,H*.86);c.stroke()};
+ m=mk(.11,.11,(c,W,H)=>{c.globalAlpha=.7;keyDraw(c,W,H)});
+ if(onWall(m,[2.31,2.9,0.54],[0,1],'drawer')){const X=mk(.11,.11,(c,W,H)=>{c.strokeStyle='rgba(225,220,205,.45)';keyDraw(c,W,H)});m.getWorldPosition(X.position);m.getWorldQuaternion(X.quaternion);X.translateZ(.002);X.renderOrder=2;m.parent.attach(X);
+  RED.push({m,mark:X,r:1.7,note:'ลิ้นชักยา <b>แถวที่ 2 จากล่าง ช่องที่ 4 จากซ้าย</b> มีรูปกุญแจ (ลากชอล์กทับไว้แล้ว)',msg:'ใต้แสงแดง ลิ้นชัก<b>แถวที่ 2 จากล่าง ช่องที่ 4</b> มีรูปลูกกุญแจปรากฏขึ้น… คุณหยิบชอล์กมา<b>ลากทับรอยกุญแจ</b>ไว้กันลืม'})}
+ const gp=PHOTOS[2]&&PHOTOS[2].g;if(gp){m=mk(.62,.44,(c,W,H)=>{const x=W*(.1+.13),y=H*.62-62*H/192;c.beginPath();c.arc(x,y*1+0,H*.13,0,7);c.stroke();font(c,H*.12);c.fillText('ระวังคนนี้',W*.45,H*.12)});m.position.z=.02;gp.add(m);RED.push({m,note:'รูปหมู่ลูกศิษย์: วงกลมรอบหน้าคุณหลวงประดิษฐ์ "ระวังคนนี้"',msg:'ใต้แสงแดง รูปหมู่มี<b>วงกลมหมึกดำ</b>รอบหน้าคุณหลวงประดิษฐ์ เขียนว่า <b>"ระวังคนนี้"</b>'})}
+ // rain water inside the tall jar, and matte porcelain
+ {const w=new THREE.Mesh(new THREE.CircleGeometry(.16,28),new THREE.MeshStandardMaterial({color:0x4a6670,roughness:.08,metalness:.1,emissive:0x0a1418}));w.rotation.x=-Math.PI/2;w.position.copy(B(2.45,-4.75,1.032));w.name='Tall jar | water';world.add(w);
+  world.traverse(o=>{if(o.isMesh&&/^Porcelain/.test(o.material.name||'')){o.material.roughness=Math.max(.5,o.material.roughness);o.material.clearcoat=0}})}
+ // rolled-up mat (shown when the mat is rolled)
+ {const r=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,2.5,18),new THREE.MeshStandardMaterial({color:0x9a8460,roughness:.9}));r.rotation.x=Math.PI/2;r.position.copy(B(-1.08,.13,.075));r.scale.set(.01,1,.01);r.visible=false;r.castShadow=true;world.add(r);MATROLL=r}
+ // smoke
+ const cv=document.createElement('canvas');cv.width=cv.height=64;const cx=cv.getContext('2d');const gr=cx.createRadialGradient(32,32,2,32,32,30);gr.addColorStop(0,'rgba(220,220,230,.55)');gr.addColorStop(1,'rgba(220,220,230,0)');cx.fillStyle=gr;cx.fillRect(0,0,64,64);
+ const sm=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false,opacity:.5});
+ for(let i=0;i<26;i++){const s=new THREE.Sprite(sm);s.visible=false;s.userData.t=Math.random();scene.add(s);SMOKE.push(s)}
+}
+
+const PHOTOS=[
+ {k:'boat',p:[2.0,0.8,1.55],d:[1,0],w:.5,h:.36,t:'รูปเรือกลไฟจอดหน้าท่าน้ำ ใต้รูปเขียนว่า ร.ศ. ๑๒๒'},
+ {k:'temple',p:[1.0,-8.0,1.6],d:[1,0],w:.4,h:.5,t:'รูปพระปรางค์วัดริมน้ำ ถ่ายตอนเช้ามืด'},
+ {k:'group',p:[0.2,-9.0,1.65],d:[0,-1],w:.62,h:.44,t:'รูปหมู่ลูกศิษย์ยืนหน้าเรือน คุณเองก็ยืนอยู่ริมซ้าย ข้างคุณหลวงประดิษฐ์'},
+ {k:'house',p:[-1.5,-12.0,1.7],d:[-1,0],w:.55,h:.4,t:'รูปเรือนหลังนี้ตอนสร้างเสร็จใหม่ๆ'},
+ {k:'man',p:[0.8,-11.0,1.65],d:[0,1],w:.38,h:.5,t:'รูปชายฝรั่งใส่หมวก ใต้รูปเขียนว่า "มิสเตอร์ฮันเตอร์ ห้างแบดแมน"'},
+ {k:'car',p:[-1.5,-15.0,1.6],d:[0,-1],w:.52,h:.38,t:'รูปรถยนต์คันแรกในย่านนี้ เจ้าคุณยืนยิ้มข้างรถ'},
+ {k:'river',p:[0.3,2.5,1.75],d:[0,1],w:.5,h:.36,t:'รูปเรือแจวกลางแม่น้ำยามเย็น'},
+];
+function drawPhoto(cv,k){const c=cv.getContext('2d'),W=cv.width,H=cv.height;const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#d9c49a');g.addColorStop(1,'#8f7550');c.fillStyle=g;c.fillRect(0,0,W,H);
+ c.fillStyle='rgba(60,38,18,.85)';c.strokeStyle='rgba(60,38,18,.85)';c.lineWidth=3;
+ const hor=H*.62;c.fillStyle='rgba(120,92,58,.6)';c.fillRect(0,hor,W,H-hor);c.fillStyle='rgba(55,35,16,.88)';
+ if(k==='boat'){c.fillRect(W*.15,hor-30,W*.65,26);c.fillRect(W*.3,hor-60,W*.3,30);c.fillRect(W*.52,hor-100,14,40);c.fillStyle='rgba(90,70,50,.4)';c.beginPath();c.arc(W*.56,hor-115,20,0,7);c.fill()}
+ if(k==='temple'){c.beginPath();c.moveTo(W*.5,30);c.lineTo(W*.68,hor);c.lineTo(W*.32,hor);c.fill();c.fillRect(W*.1,hor-40,W*.15,40);c.fillRect(W*.75,hor-40,W*.15,40)}
+ if(k==='group'){for(let i=0;i<7;i++){const x=W*(.1+i*.13);c.beginPath();c.arc(x,hor-62,11,0,7);c.fill();c.fillRect(x-14,hor-50,28,55)}}
+ if(k==='house'){c.beginPath();c.moveTo(W*.2,hor-60);c.lineTo(W*.5,hor-120);c.lineTo(W*.8,hor-60);c.fill();c.fillRect(W*.25,hor-60,W*.5,60);for(let i=0;i<5;i++)c.fillRect(W*(.26+i*.11),hor,6,30)}
+ if(k==='man'){c.beginPath();c.arc(W*.5,H*.32,30,0,7);c.fill();c.fillRect(W*.5-50,H*.2-4,100,10);c.fillRect(W*.5-34,H*.2-40,68,40);c.fillRect(W*.5-55,H*.42,110,H*.5)}
+ if(k==='car'){c.fillRect(W*.2,hor-40,W*.6,30);c.fillRect(W*.32,hor-70,W*.3,32);c.beginPath();c.arc(W*.3,hor-8,14,0,7);c.arc(W*.7,hor-8,14,0,7);c.fill();c.fillRect(W*.85,hor-90,14,90);c.beginPath();c.arc(W*.86,hor-100,10,0,7);c.fill()}
+ if(k==='river'){c.beginPath();c.ellipse(W*.5,hor+10,W*.25,10,0,0,7);c.fill();c.fillRect(W*.55,hor-40,4,50)}
+ const im=c.getImageData(0,0,W,H),d=im.data;for(let i=0;i<d.length;i+=4){const n=(Math.random()-.5)*26;d[i]+=n;d[i+1]+=n;d[i+2]+=n}c.putImageData(im,0,0);
+ const v=c.createRadialGradient(W/2,H/2,W*.2,W/2,H/2,W*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(40,24,8,.6)');c.fillStyle=v;c.fillRect(0,0,W,H)}
+function liftPhoto(i){const ph=PHOTOS[i];if(!F.manual)return ph.t;const g=ph.g;const p0=g.position.clone();const n=new THREE.Vector3(0,0,1).applyQuaternion(g.quaternion);sfx('drop');
+ anim(500,k=>g.position.copy(p0).addScaledVector(n,.12*k).add(new THREE.Vector3(0,.05*k,0)),()=>setTimeout(()=>anim(500,k=>g.position.copy(p0).addScaledVector(n,.12*(1-k)).add(new THREE.Vector3(0,.05*(1-k),0))),700));
+ return ph.t+' … ยกขึ้นดูข้างหลัง <b>มีแต่ผนังเปล่าๆ</b> จึงแขวนคืนที่เดิม'}
+const toMat=[],SMOKE=[],RED=[];let MAT=null,MATROLL=null;
+function lampPos(){if(lampHeld){const v=new THREE.Vector3(-.26,-.12,-.5).applyQuaternion(cam.quaternion);return cam.position.clone().add(v)}
+ const g=ITEMS.lamp&&ITEMS.lamp.grp;return g?g.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0,.3,0)):new THREE.Vector3()}
+function lampNear(p,d){return lampPos().distanceTo(p)<d}
+function anim(ms,f,done){const t0=performance.now();(function s(){const k=Math.min(1,(performance.now()-t0)/ms);f(1-(1-k)**3);if(k<1)requestAnimationFrame(s);else if(done)done()})()}
+
+/* ---------- what you can look at / use with empty hands ---------- */
+const LOOK=[
+ [/^Locked teak door|^Lock plate|^Iron latch|^Door plank|^Door jamb/,'ประตูไม้สักบานใหญ่ ถูก<b>ลงดาลจากด้านนอก</b> ดันยังไงก็ไม่ขยับ'],
+ [/^G3 door23/,()=>F.d23?'':'ประตูไปห้องรับแขก <b>ใส่กุญแจไว้</b> รูกุญแจทองเหลืองเล็กๆ'],
+ [/^G3 photo (\d+)/,(m)=>liftPhoto(+m[1]),'ตรวจดู'],
+ [/^G3 portrait/,()=>{if(F.portrait)return'';if(!F.manual)return'รูปถ่ายเจ้าคุณในกรอบทอง ใส่ชุดราชปะแตน ท่าทางเคร่งขรึม… ลูกศิษย์อย่างเราจะไปปลดรูปอาจารย์ลงมาเฉยๆ ไม่ได้ ถ้าไม่มีเหตุผลจริงๆ';F.portrait=1;sfx('drop');const p=named['G3 portrait'];const a=p.position.clone(),q=p.rotation.z;
+   const tgt=p.parent.worldToLocal(B(-2.7,2.95,0.6));anim(900,k=>{p.position.lerpVectors(a,tgt,k);p.rotation.z=q-0.25*k});
+   return'ยกรูปถ่ายเจ้าคุณลงจากผนัง… รูปนี้หนักกว่ารูปอื่น ข้างหลังมี<b>หีบเหล็กฝังผนัง</b>ซ่อนอยู่'},'ยกรูปลง'],
+ [/^Scripture cabinet|^Lacquer cabinet|^Gilt|^Cabinet|^Ruby clue|^Clue shape/,()=>F.clue?'ใต้แสงแดง รักแดงที่ทาทับกลืนหายไปหมด เหลือลายทองเป็นเลข <b>๕</b> กับอักษร <b>E</b> ชัดเจน':'ตู้พระธรรมลายรดน้ำ ลายทองบางเส้นมี<b>รักแดงทาทับ</b>ซ้อนกันแปลกๆ ใต้แสงตะเกียงธรรมดาแยกไม่ออกว่าตรงไหนลายจริง'],
+ [/^Iron safe|^Safe |^Compass|^Keyhole|^Digit|^Two-digit|^Lock digit/,()=>{if(F.safeOpen)return'หีบเหล็กเปิดอยู่';openSafe();return''},'เปิดหีบ'],
+ [/^Gramophone|^Brass gramophone|^Shellac|^Tonearm|^Record label/,()=>gramo(),'เล่นแผ่นเสียง'],
+ [/^G3 record/,'แผ่นเสียงเพลงไทยเดิมอีกห้าแผ่นในชั้น ฉลากซีดจนอ่านไม่ออก แผ่นที่ค้างอยู่บนเครื่องคือแผ่นที่เจ้าคุณฟังล่าสุด'],
+ [/^Ranat bar (\d)/,(m)=>ranat(+m[1]),'ตีระนาด'],
+ [/^Ranat/,'ระนาดเอกจำลอง 5 ลูก ต่อสายลวดเข้าไปในฐานหุ่น'],
+ [/^Puppet/,()=>F.keyDrop?'หุ่นกลแบมือแล้ว':'หุ่นกลฝรั่งสวมชฎา มีลานอยู่ในฐาน และ<b>ต่อสายลวดกับระนาด</b> มือกำอะไรบางอย่างไว้แน่น'],
+ [/^Terracotta brazier|^Brazier|^Charcoal/,'เตาอั้งโล่ ถ่านคุแดงร้อนจัด'],
+ [/^Lamp stool/,'ม้านั่งวางตะเกียง'],
+ [/^(?:Jar|Label|G3 shelf jar|G3 shelf label) (\d+)/,(m)=>`โถกระเบื้องใส่ผงยา ป้ายเลข ${m[1]}`+(F.test[m[1]]?` (หยดอัญชันแล้ว: <b>${F.test[m[1]]}</b>)`:'')],
+ [/^Sliding wall panel|^Panel stile|^Panel trim/,()=>{if(F.wallOpen)return'';if(!F.smoke)return'ผนังไม้ฝาปะกนธรรมดา';F.wallOpen=1;sfx('slide');const w=named['Sliding wall panel | closed'];const z0=w.position.z;anim(1800,k=>w.position.z=z0-1.62*k);
+   return'ปลดสลักเหล็กที่ซ่อนอยู่ในร่องไม้ แล้วดันผนัง… ผนังเลื่อนออก เผยให้เห็น<b>บันไดลงสู่ท่าน้ำ</b>'},'ดัน'],
+ [/^Secret exit|^Concealed|^Hidden stair/,'ขั้นบันไดไม้ชื้นๆ ลงไปสู่ท่าน้ำ'],
+ [/^Open wooden louver|^Window|^Transom|^Ruby glass slot|^G3 window/,'หน้าต่างบานเกล็ดริมน้ำ ฝนกำลังตั้งเค้า ลูกกรงแน่นหนา ปีนออกไม่ได้'],
+ [/^Wicker basket|^Basket/,'ตะกร้าหวาย'],
+ [/^Brass betel|^Low betel/,'ถาดเชี่ยนหมากทองเหลือง ตลับหมากถูกงัดหายไป มีเศษผ้าแพรติดอยู่'],
+ [/^Apothecary table/,'โต๊ะปรุงยาสมุนไพร'],
+ [/^Ledger/,()=>paper('ledger'),'อ่าน'],
+ [/^G3 manual/,()=>{F.manual=1;note('ตำรา: ทดสอบยาด้วย<b>น้ำอัญชัน</b> = ต้องหา <b>ดอกอัญชันแห้ง + น้ำ + หม้อดิน</b> ต้มบนเตาไฟ ใช้<b>จานตักผงยา</b>จากโถ วางไว้ แล้วรินน้ำอัญชันจากถ้วยลงไปดูสี / "หีบเหล็กหลังรูป — แสงนำ ยาตาม" / ความลับเขียนด้วยน้ำมะนาว อ่านด้วยไออุ่นเปลวไฟ');return paper('manual')},'อ่าน'],
+ [/^G3 lib shelf/,'สมุดข่อยตำราทั่วไปเต็มชั้น ตำราม้า ตำราดูฤกษ์ กาพย์กลอน… หยิบมาเปิดดูหลายเล่มก็ไม่มีอะไรเกี่ยวข้อง'],
+ [/^G3 desk papers/,()=>paper('papers'),'อ่าน'],
+ [/^G3 desk|^G3 desk chair/,'โต๊ะเขียนหนังสือริมหน้าต่าง'],
+ 
+ [/^G3 box camera/,'กล้องถ่ายรูปฝรั่งบนขาตั้ง เจ้าคุณชอบถ่ายรูปและล้างรูปเองในห้องมืด'],
+ [/^G3 body sheet|^G3 daybed/,'ร่างเจ้าคุณใต้ผ้าขาว บ่าวยกมาจากห้องปรุงยาตามคำสั่งตำรวจ… ริมฝีปากคล้ำ ปลายเล็บเขียว เหมือนโดน<b>ของเบื่อ</b>'],
+ [/^G3 drawer chest/,'ตู้ลิ้นชักยาไทย 20 ช่อง'],
+ [/^G3 drawer (\d)(\d)/,(m)=>drawer(m[1]+m[2]),'เปิดลิ้นชัก'],
+ [/^G3 jar shelf/,'ชั้นวางโถยาเลขต่างๆ'],
+ [/^G3 chalk/,'เส้นชอล์กที่นายตำรวจตำบลวาดไว้ตรงที่เจ้าคุณล้มลง… <b>มือข้างหนึ่งเหยียดไปทางร่องกระดาน</b> เหมือนจะคว้าอะไรไว้'],
+ [/^G3 wet trail/,()=>{if(!F.trail){F.trail=1;note('คราบน้ำยาจากถ้วย ไหลไปซึมหายใน<b>ร่องกระดานแผ่นหนึ่ง</b> ใต้ที่ปูนอน')}return'คราบน้ำยาจากถ้วยไหลเป็นทางยาว แล้ว<b>ซึมหายลงไปในร่องกระดาน</b>แผ่นนี้หมด… ร่องกว้างผิดปกติ ข้างใต้น่าจะเป็นโพรง'}],
+ [/^G3 stain/,()=>{if(!F.stainN){F.stainN=1;note('ยาในถ้วยที่เจ้าคุณดื่ม <b>กลิ่นผิดปกติ</b> สงสัยยาถูกปน… เจ้าคุณเป็นหมอยา ในเรือนน่าจะมีตำราบอกวิธีทดสอบยา')}return'คราบยาต้มหกเป็นวง ยังชื้นอยู่ กลิ่น<b>ขมฝาดแปลกๆ</b> ไม่เหมือนยาหอมที่ควรเป็น… ยาถูกปนอะไรหรือเปล่า? ถ้ามีวิธี<b>ทดสอบยา</b>ได้ก็ดี'}],
+ [/^G3 fallen cup/,'ถ้วยยาที่เจ้าคุณดื่มก่อนล้ม ตกตะแคงอยู่ตรงนั้น ตำรวจสั่งห้ามใครแตะ'],
+ [/^Handwoven mat|^Mat \||^Reed fringe/,()=>{if(F.matUp)return'';F.matUp=1;sfx('drop');const cup=named['G3 fallen cup']||world.getObjectByName('G3 fallen cup');if(cup)world.attach(cup);['G3 chalk','G3 stain'].forEach(n=>{const o=world.getObjectByName(n);if(o)setTimeout(()=>o.visible=false,350)});{const w=world.getObjectByName('G3 wet trail');if(w)setTimeout(()=>w.visible=true,350)}MATROLL.visible=true;anim(900,k=>{MAT.scale.x=1-.97*k;MATROLL.scale.set(k,1,k)},()=>MAT.visible=false);
+   return'ม้วนเสื่อผืนที่เจ้าคุณล้มลงเก็บไว้ข้างๆ… ใต้เสื่อมี<b>แผ่นกระดานแตก หลวมคลอน</b>อยู่แผ่นหนึ่ง'},'ม้วนเสื่อ'],
+ [/^G3 loose plank/,()=>F.plank?'':(lampHeld?'ส่องตะเกียงลงไปตามรอยแตก… เห็น<b>อะไรวาวสีแดง</b>อยู่ใต้กระดาน':'กระดานแตกหลวมๆ ร่องมืดสนิท ใช้นิ้วงัดไม่ขึ้น ต้องหาอะไรแข็งๆ ปลายแบนมางัด')],
+ [/^G3 floor cavity/,()=>lampNear(wpos('G3 floor cavity'),1.6)?'ใต้กระดานมีเศษไม้แหลมๆ':'ช่องใต้พื้นมืดสนิท มองไม่เห็นอะไรเลย'],
+ [/^Tall jar|^Blue slip|^Jar \| hand/,'โอ่งลายครามใส่น้ำฝนไว้ใช้ในเรือน น้ำใสเย็น'],
+ [/^G3 anchan|^G3 r3 shelf/,'ชั้นวางของ'],
+ [/^G3 fruit tray|^G3 lime|^G3 mango/,'ถาดผลไม้ มีมะนาวกับมะม่วง'],
+ [/^G3 low table|^G3 chair/,'ชุดรับแขกไม้สัก'],
+ [/^G3 tea tin|^G3 vase/,'ของตกแต่ง ไม่มีอะไรผิดสังเกต'],
+ [/^Music corner|^Puppet stand/,'แท่นวางระนาดกับหุ่น'],
+ [/^Pitcher stand/,'แท่นวางเหยือกน้ำ'],
+ [/^G3 record rack/,'ชั้นใส่แผ่นเสียง'],
+];
+const F={test:{},seq:[]};
+
+/* ---------- use X on Y ---------- */
+const JAR=/^(?:Jar|Label|G3 shelf jar|G3 shelf label) (\d+)/;
+const RULES=[
+ ['pitcher',/^Tall jar|^Blue slip|^Jar \| hand/,()=>{if(F.pw)return'เหยือกเต็มอยู่แล้ว';F.pw=1;sfx('pour');return'ตักน้ำจากโอ่งใส่เหยือกจน<b>เต็ม</b>'}],
+ ['pot',/^Tall jar|^Blue slip|^Jar \| hand/,()=>{if(F.potW)return'ในหม้อมีน้ำอยู่แล้ว';F.potW=1;ITEMS.pot.water.visible=true;sfx('pour');return'จุ่มหม้อดินลงโอ่ง ตักน้ำขึ้นมาพอดีหม้อ'+(F.potF?'':' (ยังขาดดอกอัญชัน)')}],
+ ['pitcher','#pot',()=>{if(!F.pw)return'เหยือก<b>ว่างเปล่า</b>';if(F.potW)return'ในหม้อมีน้ำอยู่แล้ว';F.pw=0;F.potW=1;ITEMS.pot.water.visible=true;sfx('pour');tip();return'เทน้ำลงหม้อดิน'+brew()}],
+ ['pitcher',/^Terracotta brazier|^Brazier|^Charcoal/,()=>{if(!F.pw)return'เหยือก<b>ว่างเปล่า</b>';F.pw=0;sfx('hiss');tip();return'น้ำราดลงเตา <b>ฉ่า!</b> ไอน้ำพุ่งขึ้น… ถ่านข้างล่างยังคุอยู่ แต่น้ำในเหยือกหมดแล้ว'}],
+ ['pitcher',/.*/,()=>{if(!F.pw)return'เหยือก<b>ว่างเปล่า</b>';F.pw=0;sfx('pour');tip();return'เทน้ำทิ้งจนหมดเหยือก… พื้นเปียกเป็นวง'}],
+ ['anchan','#pot',()=>{if(F.potF)return'ในหม้อมีดอกอัญชันแล้ว';F.potF=1;sfx('drop');return'โรยดอกอัญชันแห้งลงหม้อดิน'+brew()}],
+ ['pot',/^Terracotta brazier|^Brazier|^Charcoal/,()=>{place('pot',B(2.29,-0.83,0.5));F.potOn=1;return'ตั้งหม้อดินบนเตาถ่าน'+brew()}],
+ ['cup','#pot',()=>{if(!F.brewed)return'ในหม้อยังไม่มีน้ำอัญชัน';const c=F.cup;
+  if(!c){F.cup='blue';cupColor(0x1d2fb0);sfx('pour');return'ตักน้ำอัญชัน<b>สีน้ำเงินเข้ม</b>ใส่ถ้วย'}
+  if(c[0]!=='p')return'ในถ้วยมีน้ำอยู่แล้ว ต้อง<b>เททิ้งก่อน</b>';
+  const n=c.slice(1),bad=n==='8';F.cup='t'+n;F.test[n]=bad?'เขียวอมเหลือง':'ม่วงชมพู';cupColor(bad?0x6f9a1c:0xa33a86);sfx('pour');
+  if(bad){F.poison=1;note('<b>โถ 8</b> ผงยาผสมน้ำอัญชันแล้วขึ้น<b>สีเขียว</b>: มีของเบื่อ')}else note('โถ '+n+': ผสมน้ำอัญชันแล้วเป็นสีม่วงชมพู (ปกติ)');
+  return`ตักน้ำอัญชันจากหม้อเทลงบนผงยาโถ ${n} ในถ้วย… `+(bad?'น้ำกลายเป็น<b>สีเขียวอมเหลือง</b>! ผิดจากที่ตำราว่าไว้ ผงยาโถนี้มีของแปลกปลอม':'น้ำเปลี่ยนเป็น<b>สีม่วงชมพู</b> ตรงตามตำรา')}],
+ ['lime','#bowl',()=>{const b=F.bowl;if(!b)return'จานว่างเปล่า';if(b[0]==='p')return'ผงยาแห้งๆ บีบมะนาวลงไปก็แค่เปียก ต้องรินน้ำอัญชันก่อนถึงจะดูสีได้';const n=b.slice(1);if(F.lime&&F.lime[n])return'บีบไปแล้ว สีไม่เปลี่ยนอีก';F.lime=F.lime||{};F.lime[n]=1;sfx('pour');if(n==='8'){bowlColor(0xa33a86);note('บีบมะนาวลงจานโถ 8: สีเขียว<b>กลับเป็นม่วงชมพู</b> = ผงโถ 8 ไม่มีมะขามเปียก แต่ถูกผสมของเบื่อที่เป็นด่างแทน');return'บีบมะนาวลงไป… สีเขียว<b>ค่อยๆ กลับเป็นม่วงชมพู</b> แปลว่าน้ำอัญชันยังดีอยู่ ปัญหาอยู่ที่ผงยาโถ 8 เอง <b>มันไม่เปรี้ยวเหมือนโถอื่น</b> แต่ถูกผสมของเบื่อที่เป็นด่างเข้าไปแทน'}bowlColor(0xc2408f);return'บีบมะนาวลงไป… สีม่วงชมพู<b>เข้มขึ้นอีกนิด</b> ผงยาโถนี้เปรี้ยวตามปกติ'}],
+ ['lime','#cup',()=>{if(F.cup!=='blue')return'ในถ้วยยังไม่มีน้ำอัญชัน';F.cup='pink';cupColor(0xb23a8a);sfx('pour');return'บีบมะนาวลงไป… น้ำอัญชันเปลี่ยนเป็น<b>สีม่วงชมพู</b> ทันที (ของเปรี้ยวทำให้อัญชันเปลี่ยนสี)'}],
+ ['cup',JAR,()=>'ถ้วยปากแคบก้นลึก ตักผงยาแล้วจะมองสีไม่ชัด… <b>ใช้จานแบนๆ</b> ตักผงมาจะเห็นสีชัดกว่า'],
+ ['bowl',JAR,(m)=>{const n=m[1],old=F.bowl;F.bowl='p'+n;bowlColor(0xb89464);sfx('tick');return(old?'เคาะของเก่าในจานทิ้ง แล้ว':'')+`ใช้จานตัก<b>ผงยาจากโถ ${n}</b> ขึ้นมาเล็กน้อย… วางจานไว้ แล้วเอา<b>น้ำอัญชัน</b>มาเทใส่ดู`}],
+ ['cup','#bowl',()=>{if(F.cup!=='blue')return F.cup?'น้ำในถ้วยไม่ใช่น้ำอัญชันใหม่ ต้องเททิ้งแล้วตักจากหม้อใหม่':'ถ้วยว่าง ต้องไปตัก<b>น้ำอัญชัน</b>จากหม้อก่อน';const b=F.bowl;if(!b)return'ในจานยังไม่มีผงยา เอาจานไปตักผงยาจากโถก่อน';if(b[0]==='t')return'ในจานผสมไปแล้ว เอาจานไปตักผงยาโถใหม่ (ผงเก่าจะเคาะทิ้งให้)';
+  const n=b.slice(1),bad=n==='8';F.bowl='t'+n;F.test[n]=bad?'เขียวอมเหลือง':'ม่วงชมพู';bowlColor(bad?0x6f9a1c:0xa33a86);sfx('pour');
+  if(bad){F.poison=1;note('<b>โถ 8</b> ผงยาบนจานเจอน้ำอัญชันแล้วเป็น<b>สีเขียว</b>: มีของเบื่อ')}else note('โถ '+n+': ผงยาบนจานเจอน้ำอัญชันเป็นสีม่วงชมพู (ปกติ)');
+  return`รินน้ำอัญชันจากถ้วยลงบนผงยาโถ ${n} ในจาน… `+(bad?'น้ำกลายเป็น<b>สีเขียวอมเหลือง</b>! ผิดจากที่ตำราว่าไว้ ผงยาโถนี้มีของแปลกปลอม':'น้ำเปลี่ยนเป็น<b>สีม่วงชมพู</b> ตรงตามตำรา')}],
+ ['cup',/.*/,()=>{const was=F.cup;F.cup=null;const sf=named['Infusion surface'];if(sf)sf.visible=false;sfx('pour');return was==='blue'?'เทน้ำอัญชันในถ้วยทิ้ง':was&&was[0]==='p'?'เทผงยาในถ้วยทิ้ง':'เทของในถ้วยทิ้ง ถ้วยว่างแล้ว'}],
+ ['poker',/^G3 loose plank/,()=>{if(F.plank)return'';F.plank=1;sfx('creak');const p=named['G3 loose plank'];const a=p.position.clone();anim(900,k=>{p.position.x=a.x+.45*k;p.position.y=a.y+.03*k});return'สอดปลายเหล็กเขี่ยถ่านเข้าร่อง แล้วงัด… <b>กระดานหลุดขึ้นมา</b> ใต้นั้นเป็นช่องมืด'}],
+ ['ruby','#lamp',()=>{F.red=1;consume('ruby');redLamp();sfx('pick');return'ครอบกระจกทับทิมเข้ากับโป๊ะตะเกียง… แสงกลายเป็น<b>สีแดง</b>เหมือนในห้องมืดล้างรูป'}],
+ ['doorkey',/^G3 door23/,()=>{if(F.d23)return'';F.d23=1;consume('doorkey');sfx('creak');const p=named['G3 door23 pivot'];const r0=p.rotation.y;anim(1400,k=>p.rotation.y=r0-1.45*k);return'ไขกุญแจ… <b>ประตูเปิดออก</b> สู่ห้องรับแขก'}],
+ ['key',/^Iron safe|^Safe |^Compass|^Keyhole|^Digit|^Two-digit|^Lock digit/,()=>{F.keyIn=1;consume('key');sfx('tick');keyInLock();setTimeout(openSafe,600);return'เสียบกุญแจลายกนกเข้ารูกุญแจ… <b>พอดีเป๊ะ</b>'}],
+ ['letter','#lamp',()=>{F.letter=1;note('จดหมายลับ: <b>คุณหลวงประดิษฐ์</b> เปลี่ยนยาโถแปด / ทางลงท่าน้ำอยู่ใน<b>ห้องปรุงยา</b> ตรงที่<b>ลมแม่น้ำรั่วเข้ามา</b> (ถ้าหาทางออกไม่เจอ ลองใช้ควันช่วยหา)');sfx('pick');setTimeout(()=>paper('letter'),200);return''}],
+ ['letter',/^Terracotta brazier|^Brazier|^Charcoal/,()=>'ใกล้ถ่านแดงขนาดนี้กระดาษสาไหม้แน่ ต้องใช้ไออุ่นที่อ่อนกว่านี้'],
+ ['incense',/^Terracotta brazier|^Brazier|^Charcoal/,()=>{F.smoke=1;F.incense=1;consume('incense');sfx('hiss');return'จุดธูปกับถ่านแล้วปักไว้ข้างเตา… ควันธูป<b>ลอยเอียงไปทางผนังไม้ข้างตะเกียง</b> แล้วหายเข้าไปในรอยต่อไม้ เหมือนมีลมดูดอยู่ข้างหลัง'}],
+ ['candle','#lamp',()=>litCandle()],
+ ['candle',/^Terracotta brazier|^Brazier|^Charcoal/,()=>litCandle()],
+ ['candle',/^Sliding wall panel|^Panel stile|^Panel trim/,()=>{if(!F.candle)return'เทียนยังไม่ได้จุด';if(F.smoke){const L=LOOK.find(l=>l[0].test('Sliding wall panel'));return L[1]()||'ทางลับเปิดอยู่แล้ว'}F.smoke=1;return'ถือเทียนไล่ไปตามผนัง… พอถึงแผ่นนี้ <b>เปลวเทียนเอนวูบเข้าหารอยต่อไม้</b> ควันเส้นเล็กถูกดูดหายเข้าไป ข้างหลังต้องเป็นช่องลม! ในร่องไม้มี<b>สลักเหล็ก</b>ซ่อนอยู่'}],
+ ['candle',/^(East|North|West) (wall|panel|trim)|^G3 wall/,()=>F.candle?'เปลวเทียนตั้งตรงนิ่ง ไม่มีลมตรงนี้':'เทียนยังไม่ได้จุด'],
+];
+function lampRule(){if(!lampHeld||!held)return null;const st={ruby:!F.red,letter:!F.letter,candle:!F.candle}[held];if(!st)return null;const r=RULES.find(r=>r[0]===held&&r[1]==='#lamp');return r?[r,null]:null}
+function findRule(){const lr=lampRule();if(lr)return lr;if(!held||!aim)return null;const key0=aim.kind==='item'?'#'+aim.id:aim.name;
+ for(const key of (key0==='#pot'&&F.potOn?[key0,'Terracotta brazier']:[key0]))for(const r of RULES){if(r[0]!==held)continue;if(r[1].source==='.*'&&(aim.kind==='look'&&(aim.L[2]||/^G3 (photo|portrait)/.test(aim.name))||(r[0]==='pitcher'&&!F.pw)||(r[0]==='cup'&&!F.cup)))continue;if(typeof r[1]==='string'){if(r[1]===key)return[r,null]}else{const m=key.startsWith('#')?null:key.match(r[1]);if(m)return[r,m]}}return null}
+function litCandle(){if(F.candle)return'เทียนจุดอยู่แล้ว';F.candle=1;ITEMS.candle.flame.visible=true;sfx('tick');return'จุดเทียน… เปลวไฟเล็กๆ ส่ายไหวตามลม'}
+function brew(){const miss=[];if(!F.potW)miss.push('น้ำ');if(!F.potF)miss.push('ดอกอัญชัน');if(!F.potOn)miss.push('ไฟจากเตา');
+ if(miss.length)return F.potOn&&!F.potW?' …แต่<b>หม้อแห้งๆ</b> ตั้งไฟไปก็ไหม้ ยังขาด'+miss.join(' ')+'':` (ยังขาด${miss.join(' ')})`;
+ if(F.brewing||F.brewed)return'';F.brewing=1;setTimeout(()=>{F.brewed=1;ITEMS.pot.water.material.color.set(0x1d2fb0);sfx('hiss');note('ต้มน้ำอัญชันในหม้อดินที่เตาแล้ว');say('น้ำในหม้อเดือดปุดๆ… ได้<b>น้ำอัญชันสีน้ำเงินเข้ม</b>แล้ว')},3500);return' …รอสักครู่ให้น้ำเดือด'}
+function makeKey(){const g=new THREE.Group(),M=new THREE.MeshStandardMaterial({color:0xc9a24c,metalness:.85,roughness:.35});
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.017,.0045,10,28),M);g.add(ring);
+ for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4,pt=new THREE.Mesh(new THREE.ConeGeometry(.005,.012,8),M);pt.position.set(Math.cos(a)*.024,Math.sin(a)*.024,0);pt.rotation.z=a-Math.PI/2;if(i!==1&&i!==2)g.add(pt)}
+ const top=new THREE.Mesh(new THREE.ConeGeometry(.006,.016,8),M);top.position.set(-.026,0,0);top.rotation.z=Math.PI/2;g.add(top);
+ const dot=new THREE.Mesh(new THREE.SphereGeometry(.005,10,8),M);g.add(dot);
+ const collar=new THREE.Mesh(new THREE.CylinderGeometry(.0055,.0055,.006,12),M);collar.rotation.z=Math.PI/2;collar.position.x=.023;g.add(collar);
+ const sh=new THREE.Mesh(new THREE.CylinderGeometry(.0035,.0035,.07,12),M);sh.rotation.z=Math.PI/2;sh.position.x=.06;g.add(sh);
+ const bit=new THREE.Mesh(new THREE.BoxGeometry(.016,.016,.003),M);bit.position.set(.083,-.009,0);g.add(bit);
+ const notch=new THREE.Mesh(new THREE.BoxGeometry(.004,.006,.0035),new THREE.MeshStandardMaterial({color:0x1a1208}));notch.position.set(.082,-.013,0);g.add(notch);
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.name='Kanok key blank'}});return g}
+function keyInLock(){const ap=named['Keyhole | round aperture'];if(!ap)return;const p=new THREE.Vector3();ap.getWorldPosition(p);
+ const f=new THREE.Vector3();cam.getWorldDirection(f);f.y=0;if(Math.abs(f.x)>Math.abs(f.z))f.set(Math.sign(f.x),0,0);else f.set(0,0,Math.sign(f.z));const n=f.clone().negate();
+ const k=makeKey();k.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0),f);k.position.copy(p).addScaledVector(n,.055);k.name='G3 key in lock';k.traverse(o=>{o.name='G3 key in lock';if(o.isMesh)o.raycast=()=>{}});world.add(k);ap.attach(k);
+ const q0=k.quaternion.clone(),q1=q0.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2));setTimeout(()=>anim(400,t=>k.quaternion.slerpQuaternions(q0,q1,t)),250)}
+function bowlColor(c){const it=ITEMS.bowl;if(!it.fill){const sz=it.size;const m=new THREE.Mesh(new THREE.CircleGeometry(Math.min(sz.x,sz.z)*.26,24),new THREE.MeshStandardMaterial({color:c,roughness:.4}));m.rotation.x=-Math.PI/2;m.position.y=sz.y*.32;it.grp.add(m);it.fill=m}it.fill.visible=true;it.fill.material.color.set(c);it.fill.material.emissive=new THREE.Color(c).multiplyScalar(.18)}
+function cupColor(c){const s=named['Infusion surface'];if(s){s.visible=true;s.material.color.set(c);s.material.emissive=new THREE.Color(c).multiplyScalar(.15)}}
+function drip(n,c){const o=named['Jar '+n]||named['G3 shelf jar '+n+' lid']||named['G3 shelf jar '+n];if(!o)return;const b=new THREE.Box3().setFromObject(o);
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.006,16),new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.25}));m.position.set((b.min.x+b.max.x)/2,b.max.y+.004,(b.min.z+b.max.z)/2);world.add(m)}
+function consume(id){const it=ITEMS[id];if(held===id){holder.remove(it.grp);held=null}it.grp.visible=false;it.gone=1}
+function place(id,p){const it=ITEMS[id],g=it.grp;if(held===id)held=null;world.add(g);g.scale.setScalar(1);g.position.copy(p);g.rotation.set(0,0,0);g.traverse(o=>{if(o.isMesh)o.castShadow=true});sfx('drop');if(id==='pot')F.potOn=1}
+function tip(){const pg=ITEMS.pitcher.grp;const t0=performance.now();(function s(){const k=(performance.now()-t0)/1200;pg.rotation.z=Math.sin(Math.min(1,k)*Math.PI)*1.1;if(k<1)requestAnimationFrame(s);else pg.rotation.z=0})()}
+function redLamp(){lamp.color.set(0xff2414);LAMPK=.75;const _rl=o=>{if(o.isMesh&&/^Lamp chimney/.test(o.name)){o.material=o.material.clone();o.material.color.set(0xd01010);o.material.emissive=new THREE.Color(0x900000);o.material.emissiveIntensity=1.2;o.material.opacity=.75}};world.traverse(_rl);if(lampHeld)ITEMS.lamp.grp.traverse(_rl)}
+function drawer(k){const d=named['G3 drawer '+k];if(!d)return'';F.dr=F.dr||{};const open=!F.dr[k];F.dr[k]=open;const z0=d.position.z,z1=z0+(open?.27:-.27);sfx('slide');anim(400,t=>d.position.z=z0+(z1-z0)*t);
+ if(!open)return'ปิดลิ้นชัก';const H=['ชะเอมเทศ','กานพลู','ดีปลี','เทียนดำ','โกฐสอ','จันทน์แดง','ลูกผักชี','ขิงแห้ง','อบเชย','พิมเสน','กระวาน','ดอกคำฝอย','ลูกจันทน์','เปราะหอม','ว่านน้ำ','บอระเพ็ด','ฝาง','ใบเตยแห้ง','สมอไทย','มะขามป้อม'];
+ const i=(+k[0])*5+(+k[1]);return k==='13'&&!ITEMS.doorkey.gone&&held!=='doorkey'?'ลิ้นชักนี้มีสมุนไพรแห้ง… และ<b>ลูกกุญแจทองเหลือง</b>ซุกอยู่ข้างใน':`ลิ้นชักใส่${H[i]}`}
+/* gramophone + ranat + puppet */
+const NOTE={1:523,2:587,3:659,4:784,5:880},NN={1:'โด',2:'เร',3:'มี',4:'ซอล',5:'ลา'},MEL=[4,3,1,4];
+function gramo(){if(!F.wound){F.wound=1;sfx('crank');return'หมุนมือหมุนไขลานเครื่องเล่นจนตึงมือ'}
+ sfx('tick');MEL.forEach((n,i)=>setTimeout(()=>tn(NOTE[n],.7,.16,'triangle'),400+i*650));
+ note('ทำนองจากแผ่นเสียง: ♪ <b>ซอล – มี – โด – ซอล</b>');return'วางเข็มลงบนแผ่น… เสียงซ่าๆ แล้วทำนองสั้นๆ ดังวนซ้ำ ♪ <b>'+MEL.map(n=>NN[n]).join(' – ')+'</b>'}
+function ranat(n){if(!F.ranatNote){F.ranatNote=1;note('ระนาด 5 ลูก: 1 โด · 2 เร · 3 มี · 4 ซอล · 5 ลา')}tn(NOTE[n],.5,.18,'triangle');F.seq.push(n);F.seq=F.seq.slice(-4);
+ if(!F.keyDrop&&F.seq.join()===MEL.join()){F.keyDrop=1;setTimeout(puppet,700);return`ตีลูกที่ ${n} ♪ ${NN[n]}… <b>กริ๊ก!</b> กลไกในฐานหุ่นทำงาน`}
+ return`ตีลูกที่ ${n} ♪ ${NN[n]}`}
+function puppet(){sfx('crank');const k=ITEMS.key.grp;const a=k.position.clone(),b=a.clone().add(new THREE.Vector3(0,-.2,.18));
+ ['Puppet left arm','Puppet right arm'].forEach((n,i)=>{const o=named[n];if(o){const r=o.rotation.x;anim(600,t=>o.rotation.x=r+(i?-.5:.5)*t)}});
+ anim(700,t=>k.position.lerpVectors(a,b,t),()=>{sfx('drop');say('หุ่นกลแบมือ… <b>กุญแจลายกนก</b>หล่นลงมาบนแท่น')})}
+/* safe ui */
+const DIRS=['N','E','S','W'];let sd=0,s1=0,s2=0;
+function openSafe(){if(!F.portrait)return;ui=$('#safe');ui.style.display='block';document.exitPointerLock&&document.exitPointerLock();drawSafe()}
+function drawSafe(){$('#sDir').textContent=DIRS[sd];$('#sD1').textContent=s1;$('#sD2').textContent=s2;$('#sKey').textContent=F.keyIn?'เสียบกุญแจแล้ว':'รูกุญแจว่าง'}
+function trySafe(){if(!F.keyIn){$('#sMsg').innerHTML='ต้องมี<b>กุญแจ</b>เสียบก่อน กลอนถึงจะหมุนได้';return}
+ if(DIRS[sd]==='E'&&s1===5&&s2===8){closeUI();F.safeOpen=1;['Iron safe | locked'].forEach(n=>{world.traverse(o=>{if(o.isMesh&&o.name===n)o.raycast=()=>{}})});sfx('creak');const h=named['G3 safe hinge'];
+  const q0=h.quaternion.clone(),q1=q0.clone().premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),-1.6));anim(1500,k=>h.quaternion.slerpQuaternions(q0,q1,k));
+  say('<b>แกร๊ก!</b> กลอนหีบเหล็กคลายออก ข้างในมีกระดาษสาพับไว้ กับธูปหอมมัดหนึ่ง',5000)}
+ else{sfx('tick');$('#sMsg').textContent='กลอนไม่ขยับ'}}
+function paper(k){ui=$('#paper');$('#pTxt').innerHTML=PAPER[k];ui.style.display='block';document.exitPointerLock&&document.exitPointerLock();return''}
+const NOTES=[];function note(t){if(NOTES.includes(t))return;NOTES.push(t);const b=$('#bNotes');b.textContent='บันทึก ('+NOTES.length+')';b.classList.add('new');setTimeout(()=>b.classList.remove('new'),2500)}
+function showNotes(){ui=$('#paper');$('#pTxt').innerHTML='<h3>บันทึกของคุณ</h3>'+(NOTES.length?'<ol>'+NOTES.map(n=>'<li>'+n+'</li>').join('')+'</ol>':'<p>ยังไม่มีอะไรน่าจด</p>');ui.style.display='block';document.exitPointerLock&&document.exitPointerLock()}
+function closeUI(){if(ui)ui.style.display='none';ui=null;if(!TOUCH&&started)lock()}
+let ui=null;
+
+/* ---------- aim / use ---------- */
+const ray=new THREE.Raycaster();ray.far=2.4;const C0=new THREE.Vector2(0,0);
+let aim=null;
+function itemOf(o){while(o){if(o.name&&o.name.startsWith('ITEM:'))return o.name.slice(5);o=o.parent}return null}
+function lockMsg(id){
+ if(id==='ruby'){if(!F.plank)return'x';if(!lampNear(wpos('G3 floor cavity'),1.6))return'ช่องใต้กระดานมืดสนิท มีเศษไม้แหลมเต็มไปหมด ล้วงมั่วๆ ไม่ไหว <b>ต้องมีแสงส่องข้างๆ</b>'}
+ if(id==='key'&&!F.keyDrop)return'มือหุ่นกำแน่น แกะไม่ออก เป็นกลไกเหล็กข้างใน';
+ if((id==='letter'||id==='incense')&&!F.safeOpen)return'x';
+ if(id==='doorkey'&&!(F.dr&&F.dr['13']))return'x';
+ return null}
+function updateAim(){
+ ray.setFromCamera(C0,cam);const hits=ray.intersectObject(world,true).filter(h=>{let o=h.object;while(o){if(!o.visible)return false;o=o.parent}return true});aim=null;
+ if(!(hits.length&&itemOf(hits[0].object))){for(let i=0;i<8;i++){const a=i*Math.PI/4;ray.setFromCamera(new THREE.Vector2(Math.cos(a)*.03,Math.sin(a)*.03*cam.aspect),cam);
+  const hh=ray.intersectObject(world,true).filter(h=>{let o=h.object;while(o){if(!o.visible)return false;o=o.parent}return true});
+  if(hh.length&&itemOf(hh[0].object)&&itemOf(hh[0].object)!==held&&lockMsg(itemOf(hh[0].object))!=='x'){hits.unshift(hh[0]);break}}}
+ if(hits.length){const h=hits[0],id=itemOf(h.object);
+  if(id&&held!==id&&lockMsg(id)!=='x')aim={kind:'item',id,h,name:h.object.name};
+  else{const L=LOOK.find(([re])=>re.test(h.object.name));aim={kind:L?'look':'surf',name:h.object.name,L,h}}}
+ let t='';const r=findRule();
+ if(r)t=r[0][1]==='#lamp'&&lampHeld?'ใช้กับตะเกียงในมือซ้าย':(held==='pitcher'||held==='pot')&&/^Tall jar|^Blue slip|^Jar \| hand/.test(aim.name)?'ตักน้ำ':held==='pitcher'&&r[0][1].source==='.*'?'เทน้ำ':held==='cup'&&r[0][1].source==='.*'?'เททิ้ง':held==='bowl'&&JAR.test(aim.name)?'ตักผงยา':held==='cup'&&aim.kind==='item'&&aim.id==='bowl'?'รินน้ำอัญชัน':'ใช้';
+ else if(aim&&aim.kind==='item')t=aim.id==='lamp'?'หยิบ (มือซ้าย)':held?'':(ITEMS[aim.id].read?'หยิบ/อ่าน':'หยิบ');
+ else if(aim&&aim.kind==='look')t=(/^G3 (photo|portrait)/.test(aim.name)?(F.manual&&!(F.portrait&&/portrait/.test(aim.name))?'ยกดูข้างหลัง':'ตรวจดู'):(aim.L[2]||'ตรวจดู'));
+ $('#cross').classList.toggle('on',!!t);$('#hint').textContent=t?(TOUCH?t:'[E] '+t):'';
+}
+function use(){
+ if(!started||!ready||ended)return;if(ui){closeUI();return}
+ const r=findRule();if(r){const out=r[0][2](r[1]);if(out)say(out,5200);return}
+ if(!aim){if(held)say('ไม่มีอะไรตรงหน้า');return}
+ if(aim.kind==='item'){if(held&&aim.id!=='lamp'){say('มือไม่ว่าง กด Q (หรือปุ่ม วาง) เพื่อวางของในมือก่อน');return}
+  const lm=lockMsg(aim.id);if(lm){say(lm);return}pick(aim.id);return}
+ if(aim.kind==='look'){
+  if(held&&!aim.L[2]&&aim.h.face&&aim.h.face.normal.clone().transformDirection(aim.h.object.matrixWorld).y>.6){drop();return}
+  const L=aim.L;const m=aim.name.match(L[0]);const out=typeof L[1]==='function'?L[1](m):L[1];if(out)say(out,5200);sfx('tick');return}
+ if(held)drop();
+}
+
+/* ---------- holding ---------- */
+let held=null,lampHeld=false;const holder=new THREE.Group();hand.add(holder);const lholder=new THREE.Group();hand.add(lholder);const LHOLD=new THREE.Vector3(-.26,-.26,-.55);
+const HOLD_POS=new THREE.Vector3(.24,-.24,-.55);
+function pick(id){
+ const it=ITEMS[id],g=it.grp;if(id==='lamp'){lampHeld=true;lholder.add(g)}else{held=id;holder.add(g)}g.position.set(0,0,0);g.quaternion.identity();
+ const s=Math.max(it.size.x,it.size.y,it.size.z);g.scale.setScalar(Math.min(1,.26/s));
+ g.rotation.y=id==='lamp'?.5:-.6;g.traverse(o=>{if(o.isMesh){o.castShadow=false}});
+if(id==='pot')F.potOn=0;
+ sfx('pick');
+ const extra={bowl:F.bowl?(F.bowl[0]==='p'?' (ผงยาโถ '+F.bowl.slice(1)+')':' (ผงยาโถ '+F.bowl.slice(1)+' ผสมน้ำอัญชันแล้ว)'):'',pitcher:F.pw?' (มีน้ำเต็ม)':' (ว่างเปล่า)',cup:F.cup==='blue'?' (น้ำอัญชัน)':F.cup&&F.cup[0]==='p'?' (ผงยาโถ '+F.cup.slice(1)+')':F.cup&&F.cup[0]==='t'?' (ผงยาโถ '+F.cup.slice(1)+' ผสมน้ำอัญชัน)':F.cup==='pink'?' (น้ำสีม่วงชมพู)':' (ว่าง)',pot:F.brewed?' (น้ำอัญชัน)':'',letter:'',lamp:F.red?' (แสงแดง)':'',anchan:' (ตรงกับที่ตำราเขียนไว้)'}[id]||'';
+ say(id==='lamp'?`ถือ<b>${it.label}</b>ไว้มือซ้าย${extra} มือขวายังหยิบของอื่นได้`:`หยิบ<b>${it.label}</b>ขึ้นมาถือไว้${extra}`);
+ if(it.read)setTimeout(()=>paper(it.read),300);
+ if(id==='letter'&&!F.letter)setTimeout(()=>paper('letterBlank'),300);
+}
+function drop(){
+ if(!held&&!lampHeld)return;const id=held||'lamp';const it=ITEMS[id],g=it.grp;
+ ray.setFromCamera(C0,cam);ray.far=2.6;const hit=ray.intersectObject(world,true).find(h=>h.face&&h.object.visible);ray.far=2.4;
+ let p;
+ if(hit){const n=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);if(n.y>.6)p=hit.point.clone()}
+ if(!p){const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));let dd=.6;for(const h of [.3,.95]){rc.set(new THREE.Vector3(pos.x,h,pos.z),f);rc.far=.9;const wh=rc.intersectObjects(COLL,false).find(q=>q.object.visible);if(wh)dd=Math.min(dd,Math.max(0,wh.distance-.22))}p=new THREE.Vector3(pos.x,0,pos.z).addScaledVector(f,dd);p.y=0;
+  ray.set(new THREE.Vector3(p.x,2.5,p.z),new THREE.Vector3(0,-1,0));ray.far=3;const dn=ray.intersectObject(world,true).find(h=>h.object.visible);ray.far=2.4;if(dn)p.y=dn.point.y}
+ world.add(g);g.scale.setScalar(1);g.position.copy(p);g.rotation.set(0,yaw,0);
+ g.traverse(o=>{if(o.isMesh)o.castShadow=true});
+ if(id==='lamp')lampHeld=false;else held=null;sfx('drop');
+ if(id==='pot'&&p.distanceTo(B(2.29,-0.83,0.5))<.35){F.potOn=1;say('ตั้งหม้อดินบนเตาถ่าน'+brew());return}
+ say(`วาง${it.label}ลง`);
+}
+
+/* ---------- player ---------- */
+const pos=B(-2.2,-0.33,0);let yaw=-Math.PI/2,pitch=-0.05;const EYE=1.6;
+cam.position.set(pos.x,EYE,pos.z);
+const keys={};let locked=false,started=false;
+addEventListener('keydown',e=>{keys[e.code]=true;if(!started)return;if(e.code==='KeyE')use();if(e.code==='KeyQ'&&!ui)drop();if(e.code==='Escape'&&ui)closeUI()});
+addEventListener('keyup',e=>keys[e.code]=false);
+$('#go').onclick=()=>{started=true;$('#title').style.display='none';audio();if(!TOUCH)lock();say('ประตูถูกลงดาลจากด้านนอก… ต้องหาหลักฐานว่าใครคือฆาตกร ก่อนตำรวจน้ำมาถึง',5000)};
+function lock(){try{const p=R.domElement.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===R.domElement);
+let drag=null;
+R.domElement.addEventListener('mousedown',e=>{if(!started||TOUCH||ui||ended)return;if(!locked){lock();drag={x:e.clientX,y:e.clientY,m:0}}else use()});
+addEventListener('mousemove',e=>{if(!started||TOUCH)return;
+ if(locked){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022}
+ else if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.m+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.004;pitch-=dy*.004;drag.x=e.clientX;drag.y=e.clientY}
+ pitch=Math.max(-1.45,Math.min(1.45,pitch))});
+addEventListener('mouseup',()=>{if(drag&&drag.m<6&&!locked)use();drag=null});
+/* touch */
+const stick={id:null,x:0,y:0,dx:0,dy:0},look={id:null,x:0,y:0,m:0};
+addEventListener('touchstart',e=>{if(!started)return;for(const t of e.changedTouches){
+ if(t.target.closest('.tb'))continue;
+ if(t.clientX<innerWidth*.45&&stick.id===null){stick.id=t.identifier;stick.x=t.clientX;stick.y=t.clientY}
+ else if(look.id===null){look.id=t.identifier;look.x=t.clientX;look.y=t.clientY;look.m=0}}},{passive:true});
+addEventListener('touchmove',e=>{for(const t of e.changedTouches){
+ if(t.identifier===stick.id){stick.dx=Math.max(-1,Math.min(1,(t.clientX-stick.x)/55));stick.dy=Math.max(-1,Math.min(1,(t.clientY-stick.y)/55));$('#knob').style.transform=`translate(${stick.dx*40}px,${stick.dy*40}px)`}
+ if(t.identifier===look.id){const dx=t.clientX-look.x,dy=t.clientY-look.y;look.m+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.005;pitch=Math.max(-1.45,Math.min(1.45,pitch-dy*.005));look.x=t.clientX;look.y=t.clientY}}},{passive:true});
+addEventListener('touchend',e=>{for(const t of e.changedTouches){if(t.identifier===stick.id){stick.id=null;stick.dx=stick.dy=0;$('#knob').style.transform=''}if(t.identifier===look.id){look.id=null}}});
+$('#bUse').addEventListener('touchstart',e=>{e.preventDefault();use()});$('#bDrop').addEventListener('touchstart',e=>{e.preventDefault();drop()});
+
+
+/* ---------- ending ---------- */
+let ended=false;
+function ending(){ended=true;document.exitPointerLock&&document.exitPointerLock();const good=F.letter&&F.poison;
+ $('#endT').textContent=good?'ความจริงถูกเปิดเผย':'หนีรอด… แต่ฆาตกรยังลอยนวล';
+ $('#endP').innerHTML=good?'คุณลงเรือที่ท่าน้ำพร้อมจดหมายลับและผงยาจากโถแปด ตำรวจน้ำรับหลักฐานไว้ คืนนั้นเอง <b>คุณหลวงประดิษฐ์</b>ถูกคุมตัวขณะกำลังขนตำรายาลงเรือฝรั่ง':
+  'คุณหนีลงเรือมาได้ทันก่อนตำรวจขึ้นเรือน แต่ในมือไม่มีหลักฐานพอ'+(F.letter?' จดหมายบอกชื่อคนร้าย แต่ยังไม่ได้พิสูจน์ว่ายาโถไหนถูกเปลี่ยน':F.poison?' รู้ว่าโถแปดมีของเบื่อ แต่ไม่รู้ว่าใครเป็นคนใส่':'')+' ข้อหาฆาตกรรมจึงตกมาอยู่ที่คุณ…';
+ $('#end').style.display='grid'}
+
+/* ---------- text ---------- */
+let sayT;function say(t,ms=3800){const e=$('#say');e.innerHTML=t;e.classList.add('on');clearTimeout(sayT);sayT=setTimeout(()=>e.classList.remove('on'),ms)}
+
+/* ---------- audio ---------- */
+let AC,MG,muted=false;
+function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
+ MG=AC.createGain();MG.gain.value=.9;MG.connect(AC.destination);
+ const nb=AC.createBuffer(1,AC.sampleRate*3,AC.sampleRate),d=nb.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;l=(l+.02*w)/1.02;d[i]=w*.5+l*3}
+ const src=AC.createBufferSource();src.buffer=nb;src.loop=true;const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=600;const g=AC.createGain();g.gain.value=.05;src.connect(hp).connect(g).connect(MG);src.start();
+ const rv=AC.createBufferSource();rv.buffer=nb;rv.loop=true;rv.playbackRate.value=.5;const lp=AC.createBiquadFilter();lp.frequency.value=250;const g2=AC.createGain();g2.gain.value=.12;rv.connect(lp).connect(g2).connect(MG);rv.start();
+}
+function nz(dur,f0,f1,pk,type='bandpass'){if(!AC)return;const t=AC.currentTime,n=AC.createBufferSource(),b=AC.createBuffer(1,AC.sampleRate*dur,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;n.buffer=b;const f=AC.createBiquadFilter();f.type=type;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+dur);const g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(pk,t+dur*.2);g.gain.exponentialRampToValueAtTime(.0001,t+dur);n.connect(f).connect(g).connect(MG);n.start(t)}
+function tn(f,dur,pk,type='sine',f2){if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);g.gain.setValueAtTime(pk,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(MG);o.start(t);o.stop(t+dur)}
+function sfx(k){if(k==='pick')tn(500,.12,.12,'triangle',800);if(k==='drop')nz(.15,800,200,.25);if(k==='pour')nz(1.6,500,1500,.35);if(k==='tick')tn(900,.05,.05);if(k==='step')nz(.08,300,150,.06);if(k==='hiss')nz(1.2,3000,800,.3,'highpass');if(k==='creak')tn(140,.6,.12,'sawtooth',90);if(k==='slide')nz(.6,300,120,.25);if(k==='crank'){for(let i=0;i<6;i++)setTimeout(()=>tn(1200,.03,.08,'square'),i*90)}}
+$('#bSound').onclick=()=>{muted=!muted;audio();if(MG)MG.gain.value=muted?0:.9;$('#bSound').textContent='เสียง: '+(muted?'ปิด':'เปิด')};
+
+/* ---------- per-frame world state ---------- */
+let T=0,warn=0,LAMPK=1;const CAB=B(1.6,-9.3,1.4);
+function tick(dt){
+ if(!ready)return;
+ const lp=lampPos();lamp.position.copy(lp);lamp.castShadow=!lampHeld;
+ if(F.candle&&ITEMS.candle){const g=ITEMS.candle.grp;let cp;if(held==='candle')cp=cam.position.clone().add(new THREE.Vector3(.24,-.05,-.55).applyQuaternion(cam.quaternion));else cp=g.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0,.2,0));cLight.position.copy(cp);cLight.intensity=1.1+Math.sin(performance.now()/90)*.15}
+ const show=!!F.red&&lp.distanceTo(CAB)<2.4;
+ ['Ruby clue | E','Ruby clue | ๕','Clue shape ๕','Clue shape E'].forEach(n=>{const o=named[n];if(o){o.visible=show;if(o.material&&show&&!o.userData.em){o.userData.em=1;o.material.emissive=new THREE.Color(0xffc060);o.material.emissiveIntensity=.8}}});
+ if(show&&!F.clue){F.clue=1;note('ตู้พระธรรมใต้แสงแดง: เลข <b>๕</b> กับอักษร <b>E</b>');say('ใต้แสงแดง รักแดงที่ทาทับ<b>กลืนหายไป</b>… เหลือลายทองเป็นเลข <b>๕</b> กับอักษร <b>E</b>',6000)}
+ const _w=new THREE.Vector3();RED.forEach((r,i)=>{r.m.getWorldPosition(_w);const on=!!F.red&&lp.distanceTo(_w)<(r.r||3.0);r.m.visible=on;if(on&&!r.seen){r.seen=1;F.redSeen=(F.redSeen||0)+1;say(r.msg,8000);if(r.note)note(r.note);if(r.mark)r.mark.visible=true}});
+ if(F.incense){const b0=B(2.29,-0.83,0.6);SMOKE.forEach((s,i)=>{s.visible=true;s.userData.t+=dt*.25;if(s.userData.t>1)s.userData.t-=1;const k=s.userData.t;
+  s.position.set(b0.x+k*.75+Math.sin(k*9+i)*.05,b0.y+k*1.3,b0.z+k*1.05+Math.cos(k*7+i)*.05);s.scale.setScalar(.12+k*.35);s.material.opacity=.45*(1-k)})}
+ if(started&&!ended){T+=dt;if(T>600&&warn===0){warn=1;say('…เสียงเรือยนต์แว่วมาแต่ไกล <b>ตำรวจน้ำกำลังมา</b>',6000)}if(T>1200&&warn===1){warn=2;say('ฝีเท้าหลายคู่ขึ้นท่าน้ำหน้าเรือนแล้ว… <b>ต้องรีบ!</b>',6000)}}
+}
+$('#pClose').onclick=closeUI;$('#sClose').onclick=closeUI;$('#sTry').onclick=trySafe;
+$('#sDl').onclick=()=>{sd=(sd+3)%4;drawSafe()};$('#sDr').onclick=()=>{sd=(sd+1)%4;drawSafe()};
+$('#s1m').onclick=()=>{s1=(s1+9)%10;drawSafe()};$('#s1p').onclick=()=>{s1=(s1+1)%10;drawSafe()};$('#s2m').onclick=()=>{s2=(s2+9)%10;drawSafe()};$('#s2p').onclick=()=>{s2=(s2+1)%10;drawSafe()};
+$('#go2').onclick=()=>location.reload();
+$('#bNotes').onclick=()=>{if(started&&!ended)showNotes()};addEventListener('keydown',e=>{if(e.code==='KeyJ'&&started&&!ended){ui?closeUI():showNotes()}});
+
+/* ---------- loop ---------- */
+const clock=new THREE.Clock();let stepT=0,bob=0;
+function frame(){
+ const dt=Math.min(.05,clock.getDelta());
+ if(started){
+  let fx=0,fz=0;if(keys.KeyW||keys.ArrowUp)fz+=1;if(keys.KeyS||keys.ArrowDown)fz-=1;if(keys.KeyA||keys.ArrowLeft)fx-=1;if(keys.KeyD||keys.ArrowRight)fx+=1;
+  fx+=stick.dx;fz-=stick.dy;if(ui||ended){fx=fz=0}const m=Math.hypot(fx,fz);
+  if(m>.05){const sp=(keys.ShiftLeft||keys.ShiftRight?2.9:1.8)*Math.min(1,m)/Math.max(1,m);
+   const sx=Math.sin(yaw),cz=Math.cos(yaw);move((-sx*fz+cz*fx)*sp*dt,(-cz*fz-sx*fx)*sp*dt);
+   bob+=dt*8;stepT+=dt;if(stepT>.42){stepT=0;sfx('step')}}
+  const fy=pos.x>3.0?-Math.min(1.45,(pos.x-3.05)*.63):0;if(pos.x>5.1&&!ended)ending();
+  cam.position.set(pos.x,EYE+fy+Math.sin(bob)*.007,pos.z);cam.rotation.set(pitch,yaw,0,'YXZ');
+  updateAim();
+ }
+ tick(dt);
+ const t=performance.now()/1000;lamp.intensity=(5+Math.sin(t*7)*.25+Math.sin(t*13.3)*.15)*LAMPK;ember.intensity=1.6+Math.sin(t*3.1)*.3;
+ holder.position.copy(cam.position);holder.quaternion.copy(cam.quaternion);
+ if(holder.children[0]){const g=holder.children[0];g.position.x=HOLD_POS.x;g.position.z=HOLD_POS.z;const it=ITEMS[held];g.position.y=HOLD_POS.y-(it?it.size.y*g.scale.x*.5:0)+Math.sin(bob)*.01}
+ lholder.position.copy(cam.position);lholder.quaternion.copy(cam.quaternion);
+ if(lholder.children[0]){const g=lholder.children[0],it=ITEMS.lamp;g.position.set(LHOLD.x,LHOLD.y-it.size.y*g.scale.x*.5+Math.sin(bob+1.3)*.01,LHOLD.z)}
+ R.clear();R.render(scene,cam);R.clearDepth();R.render(hand,cam);
+ requestAnimationFrame(frame);
+}
+frame();
+cam.rotation.set(pitch,yaw,0,'YXZ');
+window.__g={dbgBlock:(x,z)=>{const out=[];for(const h of [.3,.95]){_o.set(x,h,z);rc.set(_o,new THREE.Vector3(1,0,0));rc.far=1;const r=rc.intersectObjects(COLL,false).filter(q=>q.object.visible);if(r[0])out.push(r[0].object.name+'@'+r[0].distance.toFixed(2))}return out},dropAt:(x,y)=>{const v=B(x,y,0.05);const d=v.sub(new THREE.Vector3(pos.x,EYE,pos.z));yaw=Math.atan2(-d.x,-d.z);pitch=Math.atan2(d.y,Math.hypot(d.x,d.z));cam.position.set(pos.x,EYE,pos.z);cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld();drop()},RED,lookItem:id=>{const b=new THREE.Box3().setFromObject(ITEMS[id].grp),c=b.getCenter(new THREE.Vector3());const d=c.sub(new THREE.Vector3(pos.x,EYE,pos.z));yaw=Math.atan2(-d.x,-d.z);pitch=Math.atan2(d.y,Math.hypot(d.x,d.z))},sync:()=>{cam.position.set(pos.x,EYE,pos.z);cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld();updateAim();return aim&&[aim.kind,aim.id||aim.name]},PHOTOS,F,named,B,tp:(x,y)=>{const v=B(x,y,0);pos.x=v.x;pos.z=v.z},look:(x,y,z)=>{const v=B(x,y,z);const d=v.sub(new THREE.Vector3(pos.x,EYE,pos.z));yaw=Math.atan2(-d.x,-d.z);pitch=Math.atan2(d.y,Math.hypot(d.x,d.z))},get ui(){return ui},trySafe,set sd(v){sd=v},set s1(v){s1=v},set s2(v){s2=v},closeUI,get aim(){return aim},ITEMS,F,pos,set yaw(v){yaw=v},set pitch(v){pitch=v},use,drop,get held(){return held},get lampHeld(){return lampHeld},redLamp};
+</script>
+</body>
+</html>
