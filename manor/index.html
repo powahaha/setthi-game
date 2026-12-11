@@ -415,6 +415,7 @@ const RULES=[
  ['doorkey',/^G3 door23/,()=>{if(F.d23)return'';F.d23=1;consume('doorkey');sfx('creak');const p=named['G3 door23 pivot'];const r0=p.rotation.y;anim(1400,k=>p.rotation.y=r0-1.45*k);return'ไขกุญแจ… <b>ประตูเปิดออก</b> สู่ห้องรับแขก'}],
  ['key',/^Iron safe|^Safe |^Compass|^Keyhole|^Digit|^Two-digit|^Lock digit/,()=>{F.keyIn=1;consume('key');sfx('tick');keyInLock();setTimeout(openSafe,600);return'เสียบกุญแจลายกนกเข้ารูกุญแจ… <b>พอดีเป๊ะ</b>'}],
  ['letter','#lamp',()=>{F.letter=1;note('จดหมายลับ: <b>คุณหลวงประดิษฐ์</b> เปลี่ยนยาโถแปด / ทางลงท่าน้ำอยู่ใน<b>ห้องปรุงยา</b> ตรงที่<b>ลมแม่น้ำรั่วเข้ามา</b> (ถ้าหาทางออกไม่เจอ ลองใช้ควันช่วยหา)');sfx('pick');setTimeout(()=>paper('letter'),200);return''}],
+ ['letter','#candle',()=>{if(!F.candle)return'เทียนยังไม่ได้จุด';return RULES.find(r=>r[0]==='letter'&&r[1]==='#lamp')[2]()}],
  ['letter',/^Terracotta brazier|^Brazier|^Charcoal/,()=>'ใกล้ถ่านแดงขนาดนี้กระดาษสาไหม้แน่ ต้องใช้ไออุ่นที่อ่อนกว่านี้'],
  ['incense',/^Terracotta brazier|^Brazier|^Charcoal/,()=>{F.smoke=1;F.incense=1;consume('incense');sfx('hiss');return'จุดธูปกับถ่านแล้วปักไว้ข้างเตา… ควันธูป<b>ลอยเอียงไปทางผนังไม้ข้างตะเกียง</b> แล้วหายเข้าไปในรอยต่อไม้ เหมือนมีลมดูดอยู่ข้างหลัง'}],
  ['candle','#lamp',()=>litCandle()],
@@ -422,7 +423,7 @@ const RULES=[
  ['candle',/^Sliding wall panel|^Panel stile|^Panel trim/,()=>{if(!F.candle)return'เทียนยังไม่ได้จุด';if(F.smoke){const L=LOOK.find(l=>l[0].test('Sliding wall panel'));return L[1]()||'ทางลับเปิดอยู่แล้ว'}F.smoke=1;return'ถือเทียนไล่ไปตามผนัง… พอถึงแผ่นนี้ <b>เปลวเทียนเอนวูบเข้าหารอยต่อไม้</b> ควันเส้นเล็กถูกดูดหายเข้าไป ข้างหลังต้องเป็นช่องลม! ในร่องไม้มี<b>สลักเหล็ก</b>ซ่อนอยู่'}],
  ['candle',/^(East|North|West) (wall|panel|trim)|^G3 wall/,()=>F.candle?'เปลวเทียนตั้งตรงนิ่ง ไม่มีลมตรงนี้':'เทียนยังไม่ได้จุด'],
 ];
-function lampRule(){if(!lampHeld||!held)return null;const st={ruby:!F.red,letter:!F.letter,candle:!F.candle}[held];if(!st)return null;const r=RULES.find(r=>r[0]===held&&r[1]==='#lamp');return r?[r,null]:null}
+function lampRule(){if(!lampHeld||!held)return null;const st={ruby:!F.red,candle:!F.candle}[held];if(!st)return null;const r=RULES.find(r=>r[0]===held&&r[1]==='#lamp');return r?[r,null]:null}
 function findRule(){const lr=lampRule();if(lr)return lr;if(!held||!aim)return null;const key0=aim.kind==='item'?'#'+aim.id:aim.name;
  for(const key of (key0==='#pot'&&F.potOn?[key0,'Terracotta brazier']:[key0]))for(const r of RULES){if(r[0]!==held)continue;if(r[1].source==='.*'&&(aim.kind==='look'&&(aim.L[2]||/^G3 (photo|portrait)/.test(aim.name))||(r[0]==='pitcher'&&!F.pw)||(r[0]==='cup'&&!F.cup)))continue;if(typeof r[1]==='string'){if(r[1]===key)return[r,null]}else{const m=key.startsWith('#')?null:key.match(r[1]);if(m)return[r,m]}}return null}
 function litCandle(){if(F.candle)return'เทียนจุดอยู่แล้ว';F.candle=1;ITEMS.candle.flame.visible=true;sfx('tick');return'จุดเทียน… เปลวไฟเล็กๆ ส่ายไหวตามลม'}
@@ -499,7 +500,7 @@ function updateAim(){
   if(id&&held!==id&&lockMsg(id)!=='x')aim={kind:'item',id,h,name:h.object.name};
   else{const L=LOOK.find(([re])=>re.test(h.object.name));aim={kind:L?'look':'surf',name:h.object.name,L,h}}}
  let t='';const r=findRule();
- if(r)t=r[0][1]==='#lamp'&&lampHeld?'ใช้กับตะเกียงในมือซ้าย':(held==='pitcher'||held==='pot')&&/^Tall jar|^Blue slip|^Jar \| hand/.test(aim.name)?'ตักน้ำ':held==='pitcher'&&r[0][1].source==='.*'?'เทน้ำ':held==='cup'&&r[0][1].source==='.*'?'เททิ้ง':held==='bowl'&&JAR.test(aim.name)?'ตักผงยา':held==='cup'&&aim.kind==='item'&&aim.id==='bowl'?'รินน้ำอัญชัน':'ใช้';
+ if(r)t=r[0][1]==='#lamp'&&lampHeld?'ใช้กับตะเกียงในมือซ้าย':held==='letter'&&/^#(lamp|candle)$/.test(r[0][1])?'อังไฟ':(held==='pitcher'||held==='pot')&&/^Tall jar|^Blue slip|^Jar \| hand/.test(aim.name)?'ตักน้ำ':held==='pitcher'&&r[0][1].source==='.*'?'เทน้ำ':held==='cup'&&r[0][1].source==='.*'?'เททิ้ง':held==='bowl'&&JAR.test(aim.name)?'ตักผงยา':held==='cup'&&aim.kind==='item'&&aim.id==='bowl'?'รินน้ำอัญชัน':'ใช้';
  else if(aim&&aim.kind==='item')t=aim.id==='lamp'?'หยิบ (มือซ้าย)':held?'':(ITEMS[aim.id].read?'หยิบ/อ่าน':'หยิบ');
  else if(aim&&aim.kind==='look')t=(/^G3 (photo|portrait)/.test(aim.name)?(F.manual&&!(F.portrait&&/portrait/.test(aim.name))?'ยกดูข้างหลัง':'ตรวจดู'):(aim.L[2]||'ตรวจดู'));
  $('#cross').classList.toggle('on',!!t);$('#hint').textContent=t?(TOUCH?t:'[E] '+t):'';
