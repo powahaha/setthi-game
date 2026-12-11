@@ -55,8 +55,9 @@ body.touch #menu button{min-height:34px;padding:4px 10px;font-size:13px}
 .ekeys{display:none}body.ezq .ekeys{display:block}body.ezq .wkeys{display:none}
 #ez{display:none}body.easy.playing #ez{display:block}
 body.easy #stick,body.easy #bUse,body.easy #cross{display:none}body.easy #touch{display:block}
-#ez .tn{position:fixed;bottom:22px;width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,220,170,.5);background:rgba(20,12,6,.6);color:#ffe2b0;font:600 24px Sarabun;touch-action:none;user-select:none;-webkit-user-select:none}
-#tL{left:18px}#tR{left:160px}#tU{left:89px;bottom:92px!important;width:56px!important;height:48px!important;border-radius:12px!important;font-size:18px!important}#tD{left:89px;bottom:26px!important;width:56px!important;height:48px!important;border-radius:12px!important;font-size:18px!important}
+#ez .tn{position:fixed;bottom:16px;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,220,170,.3);background:rgba(20,12,6,.25);color:rgba(255,226,176,.6);font:600 17px Sarabun;touch-action:none;user-select:none;-webkit-user-select:none;opacity:.45;transition:opacity .2s}
+#ez .tn:active,#ez .tn.on{opacity:1;background:rgba(20,12,6,.6)}
+#tL{left:12px}#tR{left:112px}#tU,#tD{left:64px!important;width:42px!important;height:34px!important;border-radius:10px!important;font-size:13px!important}#tU{bottom:56px!important}#tD{bottom:16px!important}
 #rooms{position:fixed;left:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:3}
 #rooms button{min-height:38px;padding:4px 12px;border-radius:8px;border:1px solid #5a3d22;background:rgba(20,12,6,.7);color:#f2dcb0;font:14px Sarabun;text-align:left}
 #rooms button.cur{background:#7a5530;color:#fff}
@@ -645,7 +646,7 @@ $('#bUse').addEventListener('touchstart',e=>{e.preventDefault();use()});$('#bDro
 
 
 /* ---------- easy (tap) mode ---------- */
-let glide=null,hov=null,turnV=0,tiltV=0,ezCur='';
+let glide=null,hov=null,turnV=0,tiltV=0,ezCur='',turnQ=0,turnT0=0;
 const ROOMS=[{k:'r1',n:'ห้องปรุงยา',p:[-2.2,0.33],yaw:-Math.PI/2,ok:()=>true,in:z=>z<3.5},
  {k:'r2',n:'ห้องหนังสือ',p:[0,5.0],yaw:Math.PI,ok:()=>true,in:z=>z>=3.5&&z<9.6},
  {k:'r3',n:'ห้องรับแขก',p:[0,11.2],yaw:Math.PI,ok:()=>!!F.d23,in:z=>z>=9.6},
@@ -655,7 +656,7 @@ function ezRooms(){const el=$('#rooms');if(!el)return;const cur=(ROOMS.find(r=>r
 function ezGo(r){if(ui||paused||ended)return;glide=null;$('#fade').classList.add('on');setTimeout(()=>{pos.x=r.p[0];pos.z=r.p[1];yaw=r.yaw;pitch=-.12;move(0,0);ezCur='';ezRooms();setTimeout(()=>$('#fade').classList.remove('on'),60)},300)}
 function walkTo(x,z,stop,pt){glide={x,z,stop,pt,st:0,lx:pos.x,lz:pos.z}}
 function ezTick(dt){
- if(turnV)yaw-=turnV*1.6*dt;if(tiltV)pitch=Math.max(-1.2,Math.min(1.0,pitch+tiltV*1.1*dt));
+ if(turnV){const st=turnV*(Math.abs(turnQ)<Math.PI/2?5:2.4)*dt;yaw-=st;turnQ+=st}else if(turnQ){const st=Math.sign(turnQ)*Math.min(Math.abs(turnQ),5*dt);yaw-=st;turnQ-=st}if(tiltV)pitch=Math.max(-1.2,Math.min(1.0,pitch+tiltV*1.5*dt));
  if(keys.ArrowLeft)yaw+=1.6*dt;if(keys.ArrowRight)yaw-=1.6*dt;if(keys.ArrowUp)pitch=Math.min(1.0,pitch+1.1*dt);if(keys.ArrowDown)pitch=Math.max(-1.2,pitch-1.1*dt);
  if(glide){const g=glide,dx=g.x-pos.x,dz=g.z-pos.z,d=Math.hypot(dx,dz);
   if(g.pt){let ty=Math.atan2(-(g.pt.x-pos.x),-(g.pt.z-pos.z)),dy=ty-yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));yaw+=dy*Math.min(1,dt*4)}
@@ -687,12 +688,12 @@ const ndc=e=>{const r=R.domElement.getBoundingClientRect();return new THREE.Vect
 let ezp=null;
 R.domElement.addEventListener('pointerdown',e=>{if(!EASY||!started)return;ezp={id:e.pointerId,x:e.clientX,y:e.clientY,m:0}});
 R.domElement.addEventListener('pointermove',e=>{if(!EASY||!started)return;
- if(ezp&&ezp.id===e.pointerId){const dx=e.clientX-ezp.x,dy=e.clientY-ezp.y;ezp.m+=Math.abs(dx)+Math.abs(dy);if(ezp.m>10){yaw-=dx*.004;pitch=Math.max(-1.2,Math.min(1.0,pitch-dy*.004))}ezp.x=e.clientX;ezp.y=e.clientY}
+ if(ezp&&ezp.id===e.pointerId){const dx=e.clientX-ezp.x,dy=e.clientY-ezp.y;ezp.m+=Math.abs(dx)+Math.abs(dy);if(ezp.m>10){yaw-=dx*.009;pitch=Math.max(-1.2,Math.min(1.0,pitch-dy*.007))}ezp.x=e.clientX;ezp.y=e.clientY}
  if(e.pointerType==='mouse'){hov=ndc(e);const hn=$('#hint');hn.style.left=(e.clientX+16)+'px';hn.style.top=(e.clientY+14)+'px'}});
 R.domElement.addEventListener('pointerup',e=>{if(!EASY||!started||!ezp||ezp.id!==e.pointerId)return;const m=ezp.m;ezp=null;if(m<=10)tapAt(ndc(e))});
 R.domElement.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){hov=null;if(EASY)$('#hint').textContent=''}});
-[['tL',v=>turnV=v,-1],['tR',v=>turnV=v,1],['tU',v=>tiltV=v,1],['tD',v=>tiltV=v,-1]].forEach(([id,f,s])=>{const b=$('#'+id);
- b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();f(s)});['pointerup','pointerleave','pointercancel'].forEach(k=>b.addEventListener(k,()=>f(0)))});
+[['tL',v=>{if(v){turnQ=0}else if(turnV){const d=Math.PI/2-Math.abs(turnQ);turnQ=d>0?turnV*d:0}turnV=v},-1],['tR',v=>{if(v){turnQ=0}else if(turnV){const d=Math.PI/2-Math.abs(turnQ);turnQ=d>0?turnV*d:0}turnV=v},1],['tU',v=>tiltV=v,1],['tD',v=>tiltV=v,-1]].forEach(([id,f,s])=>{const b=$('#'+id);
+ b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();f(s);b.classList.add('on')});['pointerup','pointerleave','pointercancel'].forEach(k=>b.addEventListener(k,()=>{f(0);b.classList.remove('on')}))});
 
 /* ---------- ending ---------- */
 let ended=false;
@@ -769,7 +770,7 @@ function frame(){
 }
 frame();
 cam.rotation.set(pitch,yaw,0,'YXZ');
-window.__g={cam,tapAt:(x,y)=>tapAt(new THREE.Vector2(x,y)),ez:()=>({EASY,glide,aim:aim&&(aim.id||aim.name),held,lampHeld}),ezGo:k=>ezGo(ROOMS.find(r=>r.k===k)),dbgBlock:(x,z)=>{const out=[];for(const h of [.3,.95]){_o.set(x,h,z);rc.set(_o,new THREE.Vector3(1,0,0));rc.far=1;const r=rc.intersectObjects(COLL,false).filter(q=>q.object.visible);if(r[0])out.push(r[0].object.name+'@'+r[0].distance.toFixed(2))}return out},dropAt:(x,y)=>{const v=B(x,y,0.05);const d=v.sub(new THREE.Vector3(pos.x,EYE,pos.z));yaw=Math.atan2(-d.x,-d.z);pitch=Math.atan2(d.y,Math.hypot(d.x,d.z));cam.position.set(pos.x,EYE,pos.z);cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld();drop()},RED,lookItem:id=>{const b=new THREE.Box3().setFromObject(ITEMS[id].grp),c=b.getCenter(new THREE.Vector3());const d=c.sub(new THREE.Vector3(pos.x,EYE,pos.z));yaw=Math.atan2(-d.x,-d.z);pitch=Math.atan2(d.y,Math.hypot(d.x,d.z))},sync:()=>{cam.position.set(pos.x,EYE,pos.z);cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld();updateAim();return aim&&[aim.kind,aim.id||aim.name]},PHOTOS,F,named,B,tp:(x,y)=>{const v=B(x,y,0);pos.x=v.x;pos.z=v.z},look:(x,y,z)=>{const v=B(x,y,z);const d=v.sub(new THREE.Vector3(pos.x,EYE,pos.z));yaw=Math.atan2(-d.x,-d.z);pitch=Math.atan2(d.y,Math.hypot(d.x,d.z))},get ui(){return ui},trySafe,set sd(v){sd=v},set s1(v){s1=v},set s2(v){s2=v},closeUI,get aim(){return aim},ITEMS,F,pos,set yaw(v){yaw=v},set pitch(v){pitch=v},use,drop,get held(){return held},get lampHeld(){return lampHeld},redLamp};
+window.__g={cam,tapAt:(x,y)=>tapAt(new THREE.Vector2(x,y)),ez:()=>({EASY,turnV,turnQ,glide,aim:aim&&(aim.id||aim.name),held,lampHeld}),ezGo:k=>ezGo(ROOMS.find(r=>r.k===k)),dbgBlock:(x,z)=>{const out=[];for(const h of [.3,.95]){_o.set(x,h,z);rc.set(_o,new THREE.Vector3(1,0,0));rc.far=1;const r=rc.intersectObjects(COLL,false).filter(q=>q.object.visible);if(r[0])out.push(r[0].object.name+'@'+r[0].distance.toFixed(2))}return out},dropAt:(x,y)=>{const v=B(x,y,0.05);const d=v.sub(new THREE.Vector3(pos.x,EYE,pos.z));yaw=Math.atan2(-d.x,-d.z);pitch=Math.atan2(d.y,Math.hypot(d.x,d.z));cam.position.set(pos.x,EYE,pos.z);cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld();drop()},RED,lookItem:id=>{const b=new THREE.Box3().setFromObject(ITEMS[id].grp),c=b.getCenter(new THREE.Vector3());const d=c.sub(new THREE.Vector3(pos.x,EYE,pos.z));yaw=Math.atan2(-d.x,-d.z);pitch=Math.atan2(d.y,Math.hypot(d.x,d.z))},sync:()=>{cam.position.set(pos.x,EYE,pos.z);cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld();updateAim();return aim&&[aim.kind,aim.id||aim.name]},PHOTOS,F,named,B,tp:(x,y)=>{const v=B(x,y,0);pos.x=v.x;pos.z=v.z},look:(x,y,z)=>{const v=B(x,y,z);const d=v.sub(new THREE.Vector3(pos.x,EYE,pos.z));yaw=Math.atan2(-d.x,-d.z);pitch=Math.atan2(d.y,Math.hypot(d.x,d.z))},get ui(){return ui},trySafe,set sd(v){sd=v},set s1(v){s1=v},set s2(v){s2=v},closeUI,get aim(){return aim},ITEMS,F,pos,set yaw(v){yaw=v},get yaw(){return yaw},set pitch(v){pitch=v},use,drop,get held(){return held},get lampHeld(){return lampHeld},redLamp};
 </script>
 </body>
 </html>
